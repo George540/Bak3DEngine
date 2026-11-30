@@ -252,6 +252,11 @@ void Details::draw_scene_object_section(SceneObject* selected_object)
 
 void Details::draw_renderable_object_section(RenderableObject* selected_renderable)
 {
+    // @TODO: Make material data editable through separate panel
+    if (selected_renderable->get_object_type() != SceneObjectType::Mesh)
+    {
+        return;
+    }
     ImGui::SetNextItemOpen(true, ImGuiCond_Once);
     if (ImGui::TreeNode("Renderable Data"))
     {
