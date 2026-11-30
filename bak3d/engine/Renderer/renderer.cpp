@@ -129,6 +129,7 @@ void Renderer::begin_frame()
 {
 	r_debug_view_ubo->bind();
 	r_debug_view_ubo->bind_buffer_sub_data(&m_pages_data, PAGES_DATA_SIZE, 0);
+	r_debug_view_ubo->bind_to_binding_point(2);
 	r_debug_view_ubo->unbind();
 }
 

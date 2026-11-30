@@ -71,6 +71,7 @@ struct Frustum
 class Camera : public RenderableObject
 {
 public:
+	static constexpr GLuint CAMERA_UBO_BINDING = 0;
 	static constexpr float DEFAULT_FOV = 30.0f;
 	static constexpr float DEFAULT_NEAR_PLANE = 0.1f;
 	static constexpr float DEFAULT_FAR_PLANE = 100.0f;
@@ -85,7 +86,7 @@ public:
 	void draw() const override;
 	void draw_debug_geometry() const; // frustum, mirrors
 
-	void bind_camera_data() const { if (m_camera_data_ubo) m_camera_data_ubo->bind_to_binding_point(m_camera_id); }
+	void bind_camera_data() const { if (m_camera_data_ubo) m_camera_data_ubo->bind_to_binding_point(CAMERA_UBO_BINDING); }
 
 	[[nodiscard]] glm::mat4 get_view_matrix() const;
 	[[nodiscard]] glm::mat4 get_projection_matrix() const;

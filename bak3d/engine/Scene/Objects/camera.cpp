@@ -240,5 +240,8 @@ void Camera::upload_camera_data() const
 	m_camera_data_ubo->bind_buffer_sub_data(glm::value_ptr(get_view_matrix()), MAT4_SIZE, MAT4_SIZE);
 	m_camera_data_ubo->bind_buffer_sub_data(glm::value_ptr(glm::vec4(transform.get_local_position(), 1.0f)), VEC4_SIZE, 2 * MAT4_SIZE);
 	m_camera_data_ubo->unbind();
-	m_camera_data_ubo->bind_to_binding_point(m_camera_id);
+	if (m_is_editor_only)
+	{
+		m_camera_data_ubo->bind_to_binding_point(CAMERA_UBO_BINDING);
+	}
 }
