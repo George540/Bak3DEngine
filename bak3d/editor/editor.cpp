@@ -81,6 +81,8 @@ void Bak3DEditor::initialize()
                    | ImGuiConfigFlags_DockingEnable
                    | ImGuiConfigFlags_ViewportsEnable
                    | ImGuiConfigFlags_NoMouseCursorChange;
+    const ImFont* main_font = io.Fonts->AddFontFromFileTTF("assets/fonts/NotoSans-VariableFont_wdth,wght.ttf", 16.0f);
+    IM_ASSERT(main_font != nullptr);
 
     // Setup Dear ImGui style
     ImGui::StyleColorsDark();

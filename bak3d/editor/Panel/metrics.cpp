@@ -95,11 +95,10 @@ void Metrics::update_metrics()
 
     int fps_count = EventManager::get_frames_per_second();
     float frame_time_ms = 1000.0f * EventManager::get_frame_time();
-    float imgui_frame_time_ms = ImGui::GetIO().Framerate;
 
     ImGui::Text("FPS: %d", fps_count);
+    ImGui::SameLine();
     ImGui::Text("Frame Time: %.3f ms", frame_time_ms);
-    ImGui::Text("ImGuiIO: %.0f FPS", imgui_frame_time_ms);
 
     // Stats Plot
     {
