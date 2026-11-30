@@ -37,6 +37,7 @@ layout (std430, binding = 14) readonly buffer ShadowBuffer
 } shadow_data;
 
 layout (binding = 8) uniform sampler2DArray shadow_map;
+layout (binding = 9) uniform samplerCubeArray point_shadow_map;
 
 const float SPECULAR_HORIZON_FADE = 0.25;
 
@@ -245,6 +246,42 @@ float shadow_sample_linear_depth(vec4 projection_params, vec2 uv, float layer)
     return shadow_linear_depth(projection_params, textureLod(shadow_map, vec3(uv, layer), 0.0).r);
 }
 
+float calculate_point_shadow(LightData light, ShadowData entry, vec3 frag_position, vec3 normal, float n_dot_l)
+{
+    float far_plane = entry.projection_params.y;
+    float map_size = entry.map_params.x;
+    float layer = entry.pcss_params.w;
+
+    float dist = length(frag_position - light.position.xyz);
+    if (dist >= far_plane)
+    return 1.0;
+
+    float texel_world = 2.0 * dist / map_size;
+    float sin_theta = sqrt(1.0 - n_dot_l * n_dot_l);
+
+    vec3 to_frag = frag_position + normal * (entry.bias_params.z * texel_world * sin_theta) - light.position.xyz;
+    float receiver = length(to_frag);
+    vec3 dir = to_frag / receiver;
+    float biased = receiver - (entry.bias_params.x + entry.bias_params.y * (1.0 - n_dot_l)) * texel_world;
+
+    vec3 helper = abs(dir.y) > 0.99 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+    vec3 t = normalize(cross(dir, helper));
+    vec3 b = cross(dir, t);
+    float angular_radius = entry.bias_params.w * 2.0 / map_size;
+
+    int samples = entry.bias_params.w < 0.5 ? 1 : int(entry.pcss_params.y);
+    float rotation = shadow_disk_rotation(frag_position);
+    float lit = 0.0;
+    for (int i = 0; i < samples; ++i)
+    {
+        vec2 o = vogel_disk(i, samples, rotation) * angular_radius;
+        vec3 sample_dir = dir + t * o.x + b * o.y;
+        float stored = textureLod(point_shadow_map, vec4(sample_dir, layer), 0.0).r * far_plane;
+        lit += biased <= stored ? 1.0 : 0.0;
+    }
+    return lit / float(samples);
+}
+
 // Returns 1.0 = fully lit, 0.0 = fully shadowed. light_direction points from the fragment to the light.
 float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 light_direction)
 {
@@ -261,6 +298,10 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
     }
 
     ShadowData entry = shadow_data.entries[light.shadow_index];
+    if (entry.projection_params.w > 1.5)
+    {
+        return calculate_point_shadow(light, entry, frag_position, normal, n_dot_l);
+    }
     bool is_perspective = entry.projection_params.w > 0.5;
     float near_plane = entry.projection_params.x;
     float far_plane = entry.projection_params.y;

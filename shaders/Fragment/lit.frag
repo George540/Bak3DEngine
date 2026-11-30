@@ -95,6 +95,10 @@ vec3 calc_point_light(LightData light, vec3 normal, vec3 view_direction)
     vec3 diffuse = calc_diffuse(light.diffuse.rgb, light_direction, normal);
     vec3 specular = calc_specular(light.specular.rgb, light_direction, normal, view_direction);
 
+    float shadow = calculate_shadow(light, fs_in.FragPos, normal, light_direction);
+    diffuse *= shadow;
+    specular *= shadow;
+
     // Dynamic distance attenuation pass (using light.ambient.a as radius)
     float attenuation = process_attenuation(light, fs_in.FragPos);;
 

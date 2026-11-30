@@ -172,3 +172,19 @@ protected:
 private:
     GLuint m_layer_count;
 };
+
+/*
+ * Depth-oly frame buffer specifically for omnidirectional shadow mapping with cube maps
+ */
+class ShadowCubeMapFrameBuffer : public FrameBuffer
+{
+public:
+    ShadowCubeMapFrameBuffer(GLuint resolution, GLuint cube_count, const char* debug_name = nullptr);
+    void resize_cubes(GLuint new_cube_count);
+    GLuint get_cube_count() const { return m_cube_count; }
+protected:
+    void create_attachments() override;
+    std::vector<GLenum> get_draw_buffers() const override { return {}; }
+private:
+    GLuint m_cube_count;
+};

@@ -32,6 +32,7 @@ const std::vector<const char*> resolution_labels = { "512", "1024", "2048", "409
 constexpr GLuint resolution_values[] = { 512, 1024, 2048, 4096 };
 constexpr GLuint SHADOW_DATA_SSBO_BINDING = 14;
 constexpr GLuint SHADOW_MAP_TEXTURE_UNIT = 8; // must match layout(binding = 8) in Common_Global.glsl
+constexpr GLuint POINT_SHADOW_MAP_TEXTURE_UNIT = 9; // must match Common_Global.glsl
 
 struct ShadowGPUData
 {
@@ -84,6 +85,11 @@ struct ShadowSettings
     float spot_max_range = 100.0f;
     float spot_fov_margin_degrees = 2.0f;
 
+    // Point
+    GLuint point_resolution = 1024; // 1024^2 x 4B x 6 faces = 24 MB per light
+    GLuint point_max_casters = 8;
+    float point_max_range = 300.0f;
+
     bool operator==(const ShadowSettings&) const = default;
 };
 
@@ -110,15 +116,19 @@ public:
     static void apply_resolution(GLuint resolution);
 
 private:
-    static ShadowGPUData build_shadow_data(const Light& light);
+    static ShadowGPUData build_shadow_data(const Light& light, int cube_layer = 0);
     static void ensure_layer_capacity(size_t needed);
+    static void ensure_cube_capacity(size_t needed);
+    static void render_point_lights();
     static void update_and_upload_data();
 
     static std::unique_ptr<ShadowMapFrameBuffer> m_shadow_fbo;
+    static std::unique_ptr<ShadowCubeMapFrameBuffer> m_point_shadow_fbo;
     static std::unique_ptr<ShaderStorageBuffer> m_shadow_ssbo;
     static std::vector<const Light*> m_light_casters;
     static std::vector<ShadowGPUData> m_shadow_data;
     static GLuint m_max_layers;
     static ShadowSettings m_settings;
+    static GLuint m_max_cube_layers;
     static GLuint m_preview_view;
 };

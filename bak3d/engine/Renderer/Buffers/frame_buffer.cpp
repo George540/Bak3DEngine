@@ -516,3 +516,33 @@ void ShadowMapFrameBuffer::create_attachments()
     // Layered attachment keeps the FBO "complete"; bind_layer() narrows it to one layer per pass
     glFramebufferTexture(m_target, GL_DEPTH_ATTACHMENT, m_depth_texture, 0);
 }
+
+ShadowCubeMapFrameBuffer::ShadowCubeMapFrameBuffer(const GLuint resolution, const GLuint cube_count, const char* debug_name)
+    : FrameBuffer(0, nullptr, resolution, resolution, GL_NONE, true, debug_name ? debug_name : "PointShadowMap"),
+    m_cube_count(cube_count)
+{
+    destroy_framebuffer();
+    create_framebuffer();
+    B3D_LOG_INFO("Point Shadow Cube Array enabled (%ux%u, %u cubes)", resolution, resolution, cube_count);
+}
+
+void ShadowCubeMapFrameBuffer::resize_cubes(const GLuint new_cube_count)
+{
+    if (new_cube_count == m_cube_count) return;
+    m_cube_count = new_cube_count;
+    destroy_framebuffer();
+    create_framebuffer();
+}
+
+void ShadowCubeMapFrameBuffer::create_attachments()
+{
+    glGenTextures(1, &m_depth_texture);
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, m_depth_texture);
+    glTexStorage3D(GL_TEXTURE_CUBE_MAP_ARRAY, 1, GL_DEPTH_COMPONENT32F, m_width, m_height, m_cube_count * 6);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP_ARRAY, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+    glFramebufferTexture(m_target, GL_DEPTH_ATTACHMENT, m_depth_texture, 0); // layered: GS picks the layer
+}
