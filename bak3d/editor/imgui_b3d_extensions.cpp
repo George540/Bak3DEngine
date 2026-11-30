@@ -35,17 +35,15 @@ THE SOFTWARE.
 
 using namespace std;
 
-constexpr static float LABEL_HORIZONTAL_WIDTH_RATIO = 0.5f;
 constexpr static float VALUE_HORIZONTAL_WIDTH_RATIO = 0.1f;
 constexpr static float VALUE_INNER_PADDING = 5.0f;
 
 namespace
 {
-    // @TODO: Remove padding and favour table format for property labels and widgets
-    float align_to_label_column()
+    float align_to_label_column(const float label_ratio = LABEL_HORIZONTAL_WIDTH_RATIO)
     {
-        const float total_width  = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
-        const float label_col    = total_width * LABEL_HORIZONTAL_WIDTH_RATIO;
+        const float total_width = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
+        const float label_col = total_width * label_ratio;
         const float widget_width = total_width - label_col - VALUE_INNER_PADDING;
 
         ImGui::SameLine(label_col);
@@ -179,14 +177,14 @@ bool ImGuiB3D::PropertyDragFloat(const char* label, float* value, float v_speed,
     return ImGui::DragFloat(label_str.c_str(), value, v_speed, v_min, v_max, format);
 }
 
-bool ImGuiB3D::PropertyDragFloat3(const char* label, glm::vec3* value, float v_speed, float v_min, float v_max, const char* format, const char* tooltip_desc, bool is_colored)
+bool ImGuiB3D::PropertyDragFloat3(const char* label, glm::vec3* value, float v_speed, float v_min, float v_max, const char* format, const char* tooltip_desc, bool is_colored, const float label_ratio)
 {
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
         ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
     }
-    ImGui::SetNextItemWidth(align_to_label_column());
+    ImGui::SetNextItemWidth(align_to_label_column(label_ratio));
     const auto label_str = "##" + string(label);
     float value_channels[3] = { value->x, value->y, value->z };
 
@@ -197,7 +195,7 @@ bool ImGuiB3D::PropertyDragFloat3(const char* label, glm::vec3* value, float v_s
         ImGui::PushID(label_str.c_str());
 
         // Split the available item width into 3 equal columns
-        ImGui::PushMultiItemsWidths(3, ImGui::CalcItemWidth());
+        ImGui::PushMultiItemsWidths(3, ImGui::CalcItemWidth() * 0.9f);
 
         // Define colors (RGB)
         static constexpr ImU32 colors[] = { 
@@ -233,10 +231,6 @@ bool ImGuiB3D::PropertyDragFloat3(const char* label, glm::vec3* value, float v_s
             ImGui::PopID();
             ImGui::PopItemWidth();
         }
-
-        // Render the main label text on the right side
-        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-        ImGui::TextUnformatted(label);
 
         ImGui::PopID();
         ImGui::EndGroup();

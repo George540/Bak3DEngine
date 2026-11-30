@@ -212,7 +212,7 @@ void Details::draw_scene_object_section(SceneObject* selected_object)
     {
         // Position
         glm::vec3 position = selected_object->transform.get_local_position();
-        if (ImGuiB3D::PropertyDragFloat3("Position", &position, 0.1f, 0.0f, 0.0f, "%.3f", "Translate scene object."))
+        if (ImGuiB3D::PropertyDragFloat3("Position", &position, 0.1f, 0.0f, 0.0f, "%.3f", "Translate scene object.", true, TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
         {
             selected_object->transform.set_local_position(position);
         }
@@ -224,7 +224,7 @@ void Details::draw_scene_object_section(SceneObject* selected_object)
 
         // Euler Rotation
         glm::vec3 rotation = selected_object->transform.get_local_euler_rotation();
-        if (ImGuiB3D::PropertyDragFloat3("Rotation", &rotation, 0.1f, 0.0f, 0.0f, "%.3f", "Rotate scene object based on Euler angles."))
+        if (ImGuiB3D::PropertyDragFloat3("Rotation", &rotation, 0.1f, 0.0f, 0.0f, "%.3f", "Rotate scene object based on Euler angles.", true, TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
         {
             selected_object->transform.set_local_euler_rotation(rotation);
         }
@@ -236,7 +236,7 @@ void Details::draw_scene_object_section(SceneObject* selected_object)
 
         // Scale
         glm::vec3 scale = selected_object->transform.get_local_scale();
-        if (ImGuiB3D::PropertyDragFloat3("Scale", &scale, 0.1f, 0.0f, 0.0f, "%.3f", "Scale scene object."))
+        if (ImGuiB3D::PropertyDragFloat3("Scale", &scale, 0.1f, 0.0f, 0.0f, "%.3f", "Scale scene object.", true, TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
         {
             selected_object->transform.set_local_scale(scale);
         }

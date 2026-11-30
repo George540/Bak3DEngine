@@ -36,6 +36,8 @@ constexpr static float TOOL_TIP_WIDTH = 500.0f;
 constexpr static float BUTTON_LIGHTEN_BOOST = 0.25f;
 constexpr static float BUTTON_HOVERED_LIGHTEN_BOOST = 0.1f;
 constexpr static float BUTTON_ACTIVE_LIGHTEN_BOOST = 0.2f;
+constexpr static float LABEL_HORIZONTAL_WIDTH_RATIO = 0.5f;
+constexpr static float TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO = 0.2f;
 constexpr static ImVec2 BUTTON_SIZE = ImVec2(60.0f, 20.0f);
 
 class ImGuiB3D
@@ -49,7 +51,7 @@ public:
     static bool PropertyDropdown(const char* label, const std::vector<const char*>& data, int* selected_index, const char* tooltip_desc = nullptr);
     static bool PropertyBeginDropdown(const char* label, const char* preview_value, const char* tooltip_desc);
     static bool PropertyDragFloat(const char* label, float* value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr);
-    static bool PropertyDragFloat3(const char* label, glm::vec3* value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr, const bool is_colored = true);
+    static bool PropertyDragFloat3(const char* label, glm::vec3* value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr, const bool is_colored = true, const float label_ratio = LABEL_HORIZONTAL_WIDTH_RATIO);
     static bool PropertySliderFloat(const char* label, float* value, float v_min, float v_max, const char* format, const char* tooltip_desc = nullptr);
     static bool PropertySliderFloat3(const char* label, glm::vec3* value, float v_min, float v_max, const char* format, const char* tooltip_desc = nullptr);
     static bool PropertySliderFloat4(const char* label, glm::vec4* value, float v_min, float v_max, const char* format, const char* tooltip_desc = nullptr);
