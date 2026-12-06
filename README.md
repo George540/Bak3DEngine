@@ -10,24 +10,13 @@ Bak3D (baked) is a real-time beginner-friendly 3D rendering engine that can be u
 
 # Motivation
 
-Bak3D engine started as a fun project back at a time where I just graduated from University in 2022. I had just started my first full-time opportunity as a Junior 3D Graphics Programmer and I wanted to make a project that will supplement my learning experience from that job. Based on an old sample project I made for a Computer Graphics course, Bak3D became an super-extension of it. It formed a playground for different rendering and engine concepts I always wanted to learn more about and introduce them to other beginners willing to learn or get help for their school assignments. Although it is a 4 year old engine based on junior knowledge, I occasionally still try to update it when I am looking to rapidly implement something I am interested in playing around with.
+Bak3D engine started as a fun project back at a time where I just graduated from University in 2022. I had just started my first full-time opportunity as a Junior 3D Graphics Programmer and I wanted to make a project that will supplement my learning experience from that job. Based on an old sample project I made for a Computer Graphics course, Bak3D became an super-extension of it. It formed a playground for different rendering and engine concepts I always wanted to learn more about and introduce them to other beginners willing to learn or get help for their school assignments. Although it is a 5 year old engine based on junior knowledge, I occasionally still try to update it when I am looking to rapidly implement something I am interested in playing around with.
 
 <img width="1919" height="1030" alt="bak3d_v1 3_postprocess" src="https://github.com/user-attachments/assets/cf834e07-bbb0-4891-ae6d-8bb5c84fa24d" />
 
 *Bak3D engine v1.3 comes with a complete and more professional editor UI overhaul as well as a robust post processing stack, anti-aliasing and rendering optimizations.*
 
 <br>
-
-# This engine is for you if you are...
-
-- :ballot_box_with_check: ...a rendering enthusiast and are interested how video games look like behind the hood.
-- :ballot_box_with_check: ...an aspiring beginner who just got introduced to the concept of computer graphics.
-- :ballot_box_with_check: ...a student currently taking a course in Computer Graphics in school, university or on even online.
-- :ballot_box_with_check: ...completely lost about this topic, whether your instructor is not helping at all or just finding it hard to put the pieces together.
-- :ballot_box_with_check: ...an experienced individual in making video games and/or engines and are willing to help newcomers explore the craft.
-- :ballot_box_with_check: ...looking to get a starting point or reference for making your first engine.
-
-This is (or planning to be) the perfect starting point for computer graphics and graphics programming. The purpose of this engine is to assist students and beginners on understanding the behind-the-scenes for different rendering phenomena. It is also a great starting point for creating their own project (under licensing conditions). It is made in OpenGL since it is usually the go-to library for most of introduction courses and to simplify most of the rendering processes. This helps with putting a focus on the actual learning material rather than the API itself.
 
 ---
 
@@ -84,8 +73,8 @@ Download and extract the latest .zip folder on the *Releases* section onto your 
 Development will start Fall 2026
 | Status | Feature | Description |
 | :---: | :--- | :--- |
-|:gear:| **Shadows** | With a complex environment scene, implementing CSM shadows will make it even more lively. |
-|☐| **PBR Lighting** | A fundamental rendering concept I've been looking forward to implement. PBR Materials as well as HDR and IBL. |
+|:ballot_box_with_check:| **Shadows** | With a complex environment scene, implementing CSM shadows will make it even more lively. |
+|:gear:| **PBR Lighting** | A fundamental rendering concept I've been looking forward to implement. PBR Materials as well as HDR and IBL. |
 |:ballot_box_with_check:| **Deferred Rendering** | Apply the possibility to integrate rendering features at scale and keep it industry standard. Opens up the possibility for multiple lights in scene. |
 |:ballot_box_with_check:| **Compute Pipeline** | Add compute shaders in the Renderer for opening the possibility for more rendering features. |
 |:ballot_box_with_check:| **Advanced GPU Particles** | Particle System is barely keeping up. A new and more capable approach is needed, like compute shaders, new buffer objects, culling, etc. |
@@ -93,13 +82,13 @@ Development will start Fall 2026
 |:ballot_box_with_check:| **Scene Graph** | Add a scene graph for proper handling of multiple objects. |
 |:ballot_box_with_check:| **Editor Improvements** | New theme, viewport options, and other Scene Graph QoL options for user |
 |:ballot_box_with_check:| **Instanced Static Meshes** | Implement Instancing for all types of meshes, not just for the Particle Systems. |
-|☐| **Geometry and Tessellation Shaders** | Add new types of shaders in the Shader pipeline. |
+|:ballot_box_with_check:| **Geometry and Tessellation Shaders** | Add new types of shaders in the Shader pipeline. |
 |:ballot_box_with_check:| **Bonus: FPV movement** | make camera move around the scene without just being restricted in orbit. |
 
 ### [v1.5 - The Advanced Engine World at Scale](https://github.com/George540/Bak3DEngine/milestone/3)
 | Status | Feature | Description |
 | :---: | :--- | :--- |
-|☐| **LUT Atmosphere** | Render realistic sky and atmosphere using LUT atmospheric scattering. |
+|☐| **Atmospheric Scattering** | Render realistic sky and atmosphere using LUT and Rayleigh-Mie Atmospheric Scattering techniques alongside the old cube map styles. |
 |☐| **Full Post Processing** | Implement the full post process tack (Blur, DoF, Tonemapping & hdr, Reflections, Full Color Grading, Motion Blur, Lens Flare, Film Grain, GTAO, AA (MSAA, SMAA, DLSS, FSR, XeSS, TSR) |
 |☐| **Post Process Volumes** | Implement global and local volumes with different shapes |
 |☐| **Terrain** | Simple terrain concept for loading a height map into a plane mesh, used for lighting purposes. |
