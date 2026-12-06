@@ -190,41 +190,24 @@ void ParticleEmitter::resize_pool(int new_max)
 
     m_instance_data.resize(new_max);
 
-    m_dead_indices.clear();
+    // Keep still-valid dead slots and shrinking drops out of range ones
+    std::erase_if(m_dead_indices, [new_max](const int i) { return i >= new_max; });
     m_dead_indices.reserve(new_max);
 
-    // Rebuild dead index stack:
-    //     Keep existing dead indices that are still in range, then add new slots.
-    //     Erase indices that are now out of range (shrink case).
+    // Growing: new slots start dead
+    for (int i = old_max; i < new_max; ++i)
     {
-        vector<int> valid_dead;
-        valid_dead.reserve(m_dead_indices.size());
-        for (int index : m_dead_indices)
-        {
-            if (index < new_max)
-            {
-                valid_dead.push_back(index);
-            }
-        }
+        m_dead_indices.push_back(i);
+    }
 
-        // New slots (growing case): they start dead
-        for (int i = old_max; i < new_max; ++i)
+    // Recount alive from the lifetime array
+    m_alive_count = 0;
+    for (int i = 0; i < new_max; ++i)
+    {
+        if (m_current_lifetime[i] > 0.f)
         {
-            valid_dead.push_back(i);
+            ++m_alive_count;
         }
-
-        // Recalculate alive count from lifetime array
-        // (simpler than tracking what got lost during shrink)
-        m_alive_count = 0;
-        for (int i = 0; i < new_max; ++i)
-        {
-            if (m_current_lifetime[i] > 0.f)
-            {
-                ++m_alive_count;
-            }
-        }
-
-        m_dead_indices = move(valid_dead);
     }
 }
 

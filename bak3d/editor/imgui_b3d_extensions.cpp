@@ -165,6 +165,18 @@ bool ImGuiB3D::PropertyBeginDropdown(const char* label, const char* preview_valu
     // NOTE: Make sure you use ImGui::EndCombo() to properly close the widget.
 }
 
+bool ImGuiB3D::PropertyDragInt(const char* label, int* value, int v_speed, int v_min, int v_max, const char* format, const char* tooltip_desc)
+{
+    ImGui::TextUnformatted(label);
+    if (tooltip_desc)
+    {
+        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+    }
+    ImGui::SetNextItemWidth(align_to_label_column());
+    const auto label_str = "##" + string(label);
+    return ImGui::DragInt(label_str.c_str(), value, v_speed, v_min, v_max, format);
+}
+
 bool ImGuiB3D::PropertyDragFloat(const char* label, float* value, float v_speed, float v_min, float v_max, const char* format, const char* tooltip_desc)
 {
     ImGui::TextUnformatted(label);
