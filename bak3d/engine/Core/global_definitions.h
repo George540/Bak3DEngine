@@ -58,6 +58,7 @@ struct PagesData
 {
     glm::vec4 depth_settings = glm::vec4(0.1f, 1.0f, 0.0f, 0.0f);
     int debug_mode = 2;
+    int show_cascades = 1;
     float _padding[3]; 
 };
 static constexpr GLsizei PAGES_DATA_SIZE = sizeof(PagesData);

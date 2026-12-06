@@ -228,6 +228,13 @@ void Environment::draw_shadow_settings()
             ShadowRenderer::apply_resolution(resolution_values[resolution_index]);
         }
 
+        ImGui::SeparatorText("Cascades");
+        ImGuiB3D::PropertySliderInt("Cascade Count", &shadow_settings.cascade_count, 1, MAX_SHADOW_CASCADES, "Number of cascades for directional and spot lights (3 = near / mid / far). Point lights are not cascaded.");
+        ImGuiB3D::PropertySliderFloat("Split Lambda", &shadow_settings.cascade_split_lambda, 0.0f, 1.0f, "%.2f", "0 = uniform splits, 1 = logarithmic. Higher gives more detail up close.");
+        ImGuiB3D::PropertySliderFloat("Max Distance", &shadow_settings.cascade_max_distance, 10.0f, 1000.0f, "%.0f", "Camera distance covered by the cascades. Beyond it, surfaces are unshadowed.");
+        ImGuiB3D::PropertySliderFloat("Caster Extension", &shadow_settings.cascade_caster_extension, 0.0f, 200.0f, "%.0f", "How far toward a directional light off-screen casters are still captured.");
+        ImGuiB3D::PropertyToggle("Stabilize", &shadow_settings.cascade_stabilize, "Snap cascades to the shadow texel grid to remove shimmering while the camera moves.");
+
         ImGui::SeparatorText("General");
         ImGuiB3D::PropertySliderFloat("Depth Bias", &shadow_settings.depth_bias_texels, 0.0f, 8.0f, "%.2f", "Constant bias in shadow texels.");
         ImGuiB3D::PropertySliderFloat("Slope Bias", &shadow_settings.slope_bias_texels, 0.0f, 8.0f, "%.2f", "Extra bias at grazing angles. Ignored when Receiver Plane Bias is on.");

@@ -24,8 +24,11 @@ THE SOFTWARE.
 
 #pragma once
 
+#include <array>
+
 #include "Buffers/data_buffer.h"
 #include "Buffers/frame_buffer.h"
+#include "Scene/Objects/camera.h"
 #include "Scene/Objects/light.h"
 
 const std::vector<const char*> resolution_labels = { "512", "1024", "2048", "4096" };
@@ -33,17 +36,21 @@ constexpr GLuint resolution_values[] = { 512, 1024, 2048, 4096 };
 constexpr GLuint SHADOW_DATA_SSBO_BINDING = 14;
 constexpr GLuint SHADOW_MAP_TEXTURE_UNIT = 8; // must match layout(binding = 8) in Common_Global.glsl
 constexpr GLuint POINT_SHADOW_MAP_TEXTURE_UNIT = 9; // must match Common_Global.glsl
+constexpr int MAX_SHADOW_CASCADES = 3; // near, mid, far
 
 struct ShadowGPUData
 {
-    glm::mat4 light_space_matrix = glm::mat4(1.0f);
-    glm::vec4 bias_params = glm::vec4(0.0f);       // x = const bias, y = slope bias, z = normal offset (all shadow texels), w = PCF radius (texels)
-    glm::vec4 projection_params = glm::vec4(0.0f); // x = near, y = far, z = frustum scale (ortho half-extent | tan(half fov)), w = 1 perspective / 0 ortho
-    glm::vec4 map_params = glm::vec4(0.0f);        // x = resolution, y = enabled
-    glm::vec4 pcss_params = glm::vec4(0.0f);       // x = blocker samples, y = filter samples, z = flags (bit0 PCSS, bit1 receiver plane bias), w = unused
+    glm::mat4 light_space_matrix[MAX_SHADOW_CASCADES] = { glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f) };
+    glm::vec4 bias_params = glm::vec4(0.0f);       // x = const bias, y = slope bias, z = normal offset (texels), w = PCF radius
+    glm::vec4 projection_params = glm::vec4(0.0f); // x = near, y = far (cascade 0), z = scale (cascade 0), w = 1 perspective / 0 ortho / 2 point
+    glm::vec4 map_params = glm::vec4(0.0f);        // x = resolution, y = cascade count, z = light size, w = max filter radius
+    glm::vec4 pcss_params = glm::vec4(0.0f);       // x = blocker samples, y = filter samples, z = flags, w = first layer (planar) | cube layer (point)
+    glm::vec4 cascade_splits = glm::vec4(1e30f);   // xyz = view-space far depth per cascade
+    glm::vec4 cascade_scales = glm::vec4(0.0f);    // xyz = frustum scale per cascade
+    glm::vec4 cascade_far = glm::vec4(0.0f);       // xyz = far plane per cascade
 };
 static constexpr GLsizei SHADOW_GPU_DATA_SIZE = sizeof(ShadowGPUData);
-static_assert(SHADOW_GPU_DATA_SIZE == 128, "Must match ShadowEntry std430 layout");
+static_assert(SHADOW_GPU_DATA_SIZE == 304, "Must match ShadowData std430 layout");
 
 // Tunable settings collected in a single payload
 struct ShadowSettings
@@ -76,10 +83,12 @@ struct ShadowSettings
     GLuint initial_layers = 4; // Starting array capacity, which grows by doubling to keep reallocation rare
     GLuint max_casters = 0; // 0 = limited only by GL_MAX_ARRAY_TEXTURE_LAYERS (which is 2048)
 
-    // Directional (orthographic box)
-    glm::vec3 directional_focus = glm::vec3(0.0f);
-    float directional_extent = 25.0f; // half-size of the box in world units
-    float directional_depth_range = 100.0f;
+    // Cascades
+    int cascade_count = 3;
+    float cascade_split_lambda = 0.75f; // 0 = uniform, 1 = logarithmic
+    float cascade_max_distance = 100.0f; // beyond this, fragments are lit
+    float cascade_caster_extension = 50.0f; // how far toward the light casters are still captured
+    bool cascade_stabilize = true; // texel snapping
 
     // Spot (perspective)
     float spot_max_range = 100.0f;
@@ -105,18 +114,19 @@ public:
 
     static int get_shadow_index(const Light* light);
     static GLuint get_shadow_map_texture() { return m_shadow_fbo ? m_shadow_fbo->get_depth_texture() : 0; }
-    static GLuint get_light_preview_texture(const Light* light);
+    static GLuint get_light_preview_texture(const Light* light, int cascade = 0);
+    static int get_light_cascade_count(const Light* light); // 0 = no planar shadow map, point light or non-caster
     static ShadowSettings& get_settings() { return m_settings; }
     static void set_settings(const ShadowSettings& s) { m_settings = s; }
 
-    static void select_casters(const std::vector<const Light*>& visible_lights, const glm::vec3& camera_position);
+    static void select_casters(const std::vector<const Light*>& visible_lights, const Camera& camera);
 
     static bool is_modified() { return m_settings != ShadowSettings{}; }
     static void reset_settings();
     static void apply_resolution(GLuint resolution);
 
 private:
-    static ShadowGPUData build_shadow_data(const Light& light, int cube_layer = 0);
+    static ShadowGPUData build_shadow_data(const Light& light, const Camera& camera, GLuint first_layer, int cube_layer);
     static void ensure_layer_capacity(size_t needed);
     static void ensure_cube_capacity(size_t needed);
     static void render_point_lights();
@@ -130,5 +140,5 @@ private:
     static GLuint m_max_layers;
     static ShadowSettings m_settings;
     static GLuint m_max_cube_layers;
-    static GLuint m_preview_view;
+    static std::array<GLuint, MAX_SHADOW_CASCADES> m_preview_views;
 };

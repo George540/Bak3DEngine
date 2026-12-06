@@ -23,6 +23,7 @@ namespace
     constexpr float IMGUI_VIEWPORT_POPUP_ENTRY_HEIGHT = 25.0f;
     constexpr float IMGUI_VIEWPORT_HIGHLIGHT_POPUP_HORIZONTAL = 256.0f;
     constexpr float IMGUI_PREVIEW_OVERLAY_MARGIN = 10.0f;
+    constexpr float IMGUI_PREVIEW_CASCADE_TILE = 100.0f;
 
     ImVec2 previous_viewport_size = ImVec2(0, 0);
     ImVec2 viewport_panel_size = ImVec2(0, 0);
@@ -223,44 +224,25 @@ void Viewport::draw_preview_overlay()
 
     const Scene* scene = SceneManager::get_current_scene();
     const SceneObject* selected = scene ? scene->get_selected_scene_object() : nullptr;
-    if (!selected)
+    if (!selected || selected->get_object_type() != SceneObjectType::Light)
     {
         return;
     }
 
-    GLuint preview_texture = 0;
-    ImVec2 image_size;
-
-    // @TODO: Consider if having a preview camera is even a good idea
-    /*if (selected->get_object_type() == SceneObjectType::Camera)
+    const auto* light = dynamic_cast<const Light*>(selected);
+    const int cascade_count = ShadowRenderer::get_light_cascade_count(light);
+    if (cascade_count == 0)
     {
-        if (selected == scene->get_current_editor_camera()) // @TODO: Make sure that it only applies to game scene cameras and not editor cameras
-        {
-            const FrameBuffer* main_fbo = Renderer::get_main_frame_buffer();
-            preview_texture = main_fbo->get_color_texture();
-            image_size = ImVec2(IMGUI_VIEWPORT_HIGHLIGHT_POPUP_HORIZONTAL, IMGUI_VIEWPORT_HIGHLIGHT_POPUP_HORIZONTAL / main_fbo->get_aspect_ratio());
-        }
-    }*/
-    if (selected->get_object_type() == SceneObjectType::Light)
-    {
-        preview_texture = ShadowRenderer::get_light_preview_texture(dynamic_cast<const Light*>(selected));
-        image_size = ImVec2(IMGUI_VIEWPORT_HIGHLIGHT_POPUP_HORIZONTAL, IMGUI_VIEWPORT_HIGHLIGHT_POPUP_HORIZONTAL);
-
-        if (preview_texture == 0)
-        {
-            return; // Early exist for non-shadow casters
-        }
+        return; // non-shadow casters and point lights
     }
-    else
-    {
-        return;
-    }
+
+    constexpr const char* cascade_labels[] = { "Near", "Mid", "Far" };
+    const float tile = cascade_count > 1 ? IMGUI_PREVIEW_CASCADE_TILE : IMGUI_VIEWPORT_HIGHLIGHT_POPUP_HORIZONTAL;
 
     const ImGuiStyle& style = ImGui::GetStyle();
-    const ImVec2 panel_size(image_size.x + style.WindowPadding.x * 2.0f,
-                            image_size.y + ImGui::GetTextLineHeight() + style.ItemSpacing.y + style.WindowPadding.y * 2.0f);
+    const ImVec2 panel_size(tile * cascade_count + style.ItemSpacing.x * (cascade_count - 1) + style.WindowPadding.x * 2.0f,
+                            tile + ImGui::GetTextLineHeight() + style.ItemSpacing.y + style.WindowPadding.y * 2.0f);
 
-    // Skip if the viewport is too small to host the popup
     const ImVec2 viewport_size(viewport_image_max.x - viewport_image_min.x, viewport_image_max.y - viewport_image_min.y);
     if (viewport_size.x < panel_size.x + IMGUI_PREVIEW_OVERLAY_MARGIN * 2.0f || viewport_size.y < panel_size.y + IMGUI_PREVIEW_OVERLAY_MARGIN * 2.0f)
     {
@@ -272,11 +254,23 @@ void Viewport::draw_preview_overlay()
     ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.10f, 0.10f, 0.75f));
     if (ImGui::BeginChild("##Object_Preview_Overlay", panel_size, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
     {
-        ImGui::TextUnformatted(ImGuiB3D::TruncateLabel(selected->get_object_name(), image_size.x).c_str());
-
-        if (preview_texture != 0)
+        for (int cascade = 0; cascade < cascade_count; ++cascade)
         {
-            ImGui::Image(preview_texture, image_size, ImVec2(0, 1), ImVec2(1, 0));
+            if (cascade > 0)
+            {
+                ImGui::SameLine();
+            }
+            ImGui::BeginGroup();
+            if (cascade_count > 1)
+            {
+                ImGui::Text("%s (%d)", cascade_labels[cascade], cascade);
+            }
+            else
+            {
+                ImGui::TextUnformatted(ImGuiB3D::TruncateLabel(selected->get_object_name(), tile).c_str());
+            }
+            ImGui::Image(ShadowRenderer::get_light_preview_texture(light, cascade), ImVec2(tile, tile), ImVec2(0, 1), ImVec2(1, 0));
+            ImGui::EndGroup();
         }
     }
     ImGui::EndChild();
@@ -385,6 +379,17 @@ void Viewport::draw_visual_modes_popup()
                     { 
                         ImGui::EndDisabled(); 
                     }
+                }
+                else if (view_mode_num == static_cast<int>(DebugViewMode::ShadowMask))
+                {
+                    ImGui::BeginDisabled(view_selection != view_mode_num);
+                    bool show_cascades = pages_data.show_cascades != 0;
+                    if (ImGui::Checkbox("Cascades", &show_cascades))
+                    {
+                        pages_data.show_cascades = show_cascades ? 1 : 0;
+                    }
+                    ImGuiB3D::ToolTipExtendedText("Tint the shadow mask by cascade: red = near, green = mid, blue = far.", TOOL_TIP_WIDTH);
+                    ImGui::EndDisabled();
                 }
             }
 

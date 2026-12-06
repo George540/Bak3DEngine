@@ -24,11 +24,14 @@ uniform mat4 model;
 
 struct ShadowData
 {
-    mat4 light_space_matrix;
+    mat4 light_space_matrix[3];
     vec4 bias_params;       // x = const bias,      y = slope bias,     z = normal offset (shadow texels), w = PCF radius
     vec4 projection_params; // x = near,            y = far,            z = frustum scale,                 w = 1 perspective / 0 ortho
     vec4 map_params;        // x = resolution,      y = enabled,        z = light size,                    w = max filter radius (texels)
     vec4 pcss_params;       // x = blocker samples, y = filter samples, z = flags,                         w = unused
+    vec4 cascade_splits;    // xyz = view-space far depth per cascade
+    vec4 cascade_scales;    // xyz = frustum scale per cascade
+    vec4 cascade_far;       // xyz = far plane per cascade
 };
 
 layout (std430, binding = 14) readonly buffer ShadowBuffer
@@ -64,7 +67,8 @@ layout (std140, binding = 2) uniform PageData
 {
     vec4 depth_settings; // .r = near, .g = far, .gb = currently unused
     int debug_mode;      // 0 = color, 1 = depth, TBD: 2 = AO, 3 = normals, etc
-    float padding[3];
+    int show_cascades;   // 0 = false, 1 = true
+    float padding[2];    // padding
 } page_data;
 
 // Nathan Reed, "Hash Function for GPU Rendering", 2021, https://www.reedbeta.com/blog/hash-functions-for-gpu-rendering/
@@ -254,7 +258,9 @@ float calculate_point_shadow(LightData light, ShadowData entry, vec3 frag_positi
 
     float dist = length(frag_position - light.position.xyz);
     if (dist >= far_plane)
-    return 1.0;
+    {
+        return 1.0;
+    }
 
     float texel_world = 2.0 * dist / map_size;
     float sin_theta = sqrt(1.0 - n_dot_l * n_dot_l);
@@ -282,6 +288,26 @@ float calculate_point_shadow(LightData light, ShadowData entry, vec3 frag_positi
     return lit / float(samples);
 }
 
+// Returns the cascade index for a fragment, or -1 if beyond the shadow distance
+int get_shadow_cascade(ShadowData entry, vec3 frag_position)
+{
+    int count = int(entry.map_params.y);
+    float view_depth = -(camera_data.view * vec4(frag_position, 1.0)).z;
+    if (view_depth > entry.cascade_splits[count - 1])
+    {
+        return -1;
+    }
+    int cascade = 0;
+    for (int i = 0; i < count - 1; ++i)
+    {
+        if (view_depth > entry.cascade_splits[i])
+        {
+            cascade = i + 1;
+        }
+    }
+    return cascade;
+}
+
 // Returns 1.0 = fully lit, 0.0 = fully shadowed. light_direction points from the fragment to the light.
 float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 light_direction)
 {
@@ -290,7 +316,6 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
         return 1.0;
     }
 
-    // Surface faces away from the light: diffuse/specular are zero anyway
     float n_dot_l = min(dot(normal, light_direction), 1.0);
     if (n_dot_l <= 0.0)
     {
@@ -302,16 +327,27 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
     {
         return calculate_point_shadow(light, entry, frag_position, normal, n_dot_l);
     }
-    bool is_perspective = entry.projection_params.w > 0.5;
-    float near_plane = entry.projection_params.x;
-    float far_plane = entry.projection_params.y;
-    float frustum_scale = entry.projection_params.z;
+
+    int cascade = get_shadow_cascade(entry, frag_position);
+    if (cascade < 0)
+    {
+        return 1.0; // beyond max shadow distance
+    }
+
+    // Per-cascade parameters
+    mat4 light_matrix = entry.light_space_matrix[cascade];
+    float frustum_scale = entry.cascade_scales[cascade];
+    vec4 projection_params = vec4(entry.projection_params.x, entry.cascade_far[cascade], frustum_scale, entry.projection_params.w);
+
+    bool is_perspective = projection_params.w > 0.5;
+    float near_plane = projection_params.x;
+    float far_plane = projection_params.y;
     float map_size = entry.map_params.x;
     float texel_uv = 1.0 / map_size;
     uint flags = uint(entry.pcss_params.z);
 
     // Early out: behind or beyond a perspective light
-    vec4 probe = entry.light_space_matrix * vec4(frag_position, 1.0);
+    vec4 probe = light_matrix * vec4(frag_position, 1.0);
     if (is_perspective && (probe.w <= 0.0 || probe.w >= far_plane))
     {
         return 1.0;
@@ -325,7 +361,7 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
     float sin_theta = sqrt(1.0 - n_dot_l * n_dot_l);
     vec3 offset_position = frag_position + normal * (entry.bias_params.z * texel_world_size * sin_theta);
 
-    vec4 light_clip = entry.light_space_matrix * vec4(offset_position, 1.0);
+    vec4 light_clip = light_matrix * vec4(offset_position, 1.0);
     if (light_clip.w <= 0.0)
     {
         return 1.0;
@@ -333,27 +369,24 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
     vec3 coords = light_clip.xyz / light_clip.w * 0.5 + 0.5;
 
     // Early out: outside the light's frustum
-    if (coords.z > 1.0 || coords.z < 0.0
-        || any(lessThan(coords.xy, vec2(0.0))) || any(greaterThan(coords.xy, vec2(1.0))))
+    if (coords.z > 1.0 || coords.z < 0.0 || any(lessThan(coords.xy, vec2(0.0))) || any(greaterThan(coords.xy, vec2(1.0))))
     {
         return 1.0;
     }
 
-    float receiver_depth = shadow_linear_depth(entry.projection_params, coords.z);
+    float receiver_depth = shadow_linear_depth(projection_params, coords.z);
     float world_per_uv = 2.0 * (is_perspective ? frustum_scale * receiver_depth : frustum_scale);
     float min_radius_uv = entry.bias_params.w * texel_uv;
     float max_radius_uv = max(entry.map_params.w * texel_uv, min_radius_uv);
     float light_size = entry.map_params.z;
 
-    // Bias: receiver plane (analytic, from the normal) or constant + slope
     float bias = entry.bias_params.x * texel_world_size;
-    vec2 plane_slope = vec2(0.0); // linear depth change per unit UV offset
+    vec2 plane_slope = vec2(0.0);
     float plane_clamp = 0.0;
     if ((flags & 2u) != 0u)
     {
-        mat4 m = entry.light_space_matrix;
-        vec3 axis_right = normalize(vec3(m[0][0], m[1][0], m[2][0]));
-        vec3 axis_up = normalize(vec3(m[0][1], m[1][1], m[2][1]));
+        vec3 axis_right = normalize(vec3(light_matrix[0][0], light_matrix[1][0], light_matrix[2][0]));
+        vec3 axis_up = normalize(vec3(light_matrix[0][1], light_matrix[1][1], light_matrix[2][1]));
         plane_slope = vec2(dot(normal, axis_right), dot(normal, axis_up)) * world_per_uv / max(n_dot_l, 0.1);
         plane_clamp = 2.0 * max_radius_uv * world_per_uv;
     }
@@ -363,11 +396,10 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
     }
     float biased_depth = receiver_depth - bias;
 
-    float layer = float(light.shadow_index);
+    float layer = entry.pcss_params.w + float(cascade); // first layer + cascade
     float rotation = shadow_disk_rotation(frag_position);
     float filter_radius_uv = min_radius_uv;
 
-    // PCSS blocker search (also serves as the coarse early-out test)
     if ((flags & 1u) != 0u)
     {
         float search_world = is_perspective
@@ -381,7 +413,7 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
         for (int i = 0; i < blocker_samples; ++i)
         {
             vec2 offset = vogel_disk(i, blocker_samples, rotation) * search_radius_uv;
-            float blocker_depth = shadow_sample_linear_depth(entry.projection_params, coords.xy + offset, layer);
+            float blocker_depth = shadow_sample_linear_depth(projection_params, coords.xy + offset, layer);
             float sample_receiver = biased_depth + clamp(dot(plane_slope, offset), -plane_clamp, plane_clamp);
             if (blocker_depth < sample_receiver)
             {
@@ -414,7 +446,7 @@ float calculate_shadow(LightData light, vec3 frag_position, vec3 normal, vec3 li
     for (int i = 0; i < filter_samples; ++i)
     {
         vec2 offset = vogel_disk(i, filter_samples, rotation) * filter_radius_uv;
-        float stored_depth = shadow_sample_linear_depth(entry.projection_params, coords.xy + offset, layer);
+        float stored_depth = shadow_sample_linear_depth(projection_params, coords.xy + offset, layer);
         float sample_receiver = biased_depth + clamp(dot(plane_slope, offset), -plane_clamp, plane_clamp);
         lit += sample_receiver <= stored_depth ? 1.0 : 0.0;
     }

@@ -38,10 +38,43 @@ vector<ShadowGPUData> ShadowRenderer::m_shadow_data;
 GLuint ShadowRenderer::m_max_layers = 1;
 GLuint ShadowRenderer::m_max_cube_layers = 1;
 ShadowSettings ShadowRenderer::m_settings;
-GLuint ShadowRenderer::m_preview_view = 0;
+std::array<GLuint, MAX_SHADOW_CASCADES> ShadowRenderer::m_preview_views = {};
 
 namespace
 {
+    array<glm::vec3, 8> build_slice_corners(const Camera& camera, const float slice_near, const float slice_far)
+    {
+        const glm::mat4 inverse_view_point = glm::inverse(glm::perspective(glm::radians(camera.get_fov()), camera.get_aspect_ratio(), slice_near, slice_far) * camera.get_view_matrix());
+        array<glm::vec3, 8> corners;
+        int index = 0;
+        // Get sliced corners of camera frustum in world coordinates
+        for (const float x : { -1.0f, 1.0f })
+        {
+            for (const float y : { -1.0f, 1.0f })
+            {
+                for (const float z : { -1.0f, 1.0f })
+                {
+                    const glm::vec4 point = inverse_view_point * glm::vec4(x, y, z, 1.0f);
+                    corners[index++] = glm::vec3(point) / point.w;
+                }
+            }
+        }
+        return corners;
+    }
+
+    array<float, MAX_SHADOW_CASCADES> build_cascade_splits(const float near_plane, const float far_plane, const int count, const float lambda)
+    {
+        array<float, MAX_SHADOW_CASCADES> splits{};
+        for (int i = 0; i < MAX_SHADOW_CASCADES; ++i)
+        {
+            const float point = static_cast<float>(glm::min(i + 1, count)) / static_cast<float>(count);
+            const float logarithmic = near_plane * glm::pow(far_plane / near_plane, point);
+            const float linear = near_plane + (far_plane - near_plane) * point;
+            splits[i] = glm::mix(linear, logarithmic, lambda);
+        }
+        return splits;
+    }
+    
     array<glm::mat4, 6> build_point_face_matrices(const glm::vec3& p, const float near_plane, const float far_plane)
     {
         const glm::mat4 proj = glm::perspective(glm::half_pi<float>(), 1.0f, near_plane, far_plane);
@@ -76,9 +109,13 @@ void ShadowRenderer::initialize()
 
 void ShadowRenderer::shutdown()
 {
-    if (m_preview_view != 0)
+    for (GLuint& view : m_preview_views)
     {
-        glDeleteTextures(1, &m_preview_view); m_preview_view = 0;
+        if (view != 0)
+        {
+            glDeleteTextures(1, &view);
+            view = 0;
+        }
     }
 
     m_light_casters.clear();
@@ -118,43 +155,50 @@ void ShadowRenderer::render()
     glPolygonOffset(m_settings.polygon_offset_factor, m_settings.polygon_offset_units);
 
     shader->use();
-    for (size_t layer = 0; layer < m_light_casters.size(); ++layer)
+    for (size_t i = 0; i < m_light_casters.size(); ++i)
     {
-        if (m_light_casters[layer]->get_type() == LightType::Point)
+        if (m_light_casters[i]->get_type() == LightType::Point)
         {
             continue;
         }
-        
-        DebugScopeGroup scope("Shadow Layer");
 
-        m_shadow_fbo->bind_layer(static_cast<GLuint>(layer));
-        glClear(GL_DEPTH_BUFFER_BIT);
+        const ShadowGPUData& data = m_shadow_data[i];
+        const int cascade_count = static_cast<int>(data.map_params.y);
+        const auto first_layer = static_cast<GLuint>(data.pcss_params.w);
 
-        const glm::mat4& light_space = m_shadow_data[layer].light_space_matrix;
-        shader->set_mat4("light_space_matrix", light_space);
-        const Frustum light_frustum(light_space);
-
-        for (const Mesh* mesh : SceneManager::get_current_scene()->get_all_meshes())
+        for (int cascade = 0; cascade < cascade_count; ++cascade)
         {
-            if (!mesh->is_visible() || !mesh->has_mesh())
-            {
-                continue;
-            }
-            const auto* data = dynamic_cast<const MeshData*>(mesh->get_mesh().operator->());
-            if (!data)
-            {
-                continue;
-            }
+            DebugScopeGroup scope("Shadow Cascade");
 
-            // Per-light culling with the mesh's world-space bounding sphere
-            const glm::mat4 model = mesh->transform.get_global_model_matrix();
-            if (!data->get_aabb().is_on_frustum(light_frustum, model))
-            {
-                continue;
-            }
+            m_shadow_fbo->bind_layer(first_layer + cascade);
+            glClear(GL_DEPTH_BUFFER_BIT);
 
-            shader->set_mat4("model", model);
-            data->draw();
+            const glm::mat4& light_space = data.light_space_matrix[cascade];
+            shader->set_mat4("light_space_matrix", light_space);
+            const Frustum light_frustum(light_space);
+
+            for (const Mesh* mesh : SceneManager::get_current_scene()->get_all_meshes())
+            {
+                if (!mesh->is_visible() || !mesh->has_mesh())
+                {
+                    continue;
+                }
+                
+                const auto* mesh_data = dynamic_cast<const MeshData*>(mesh->get_mesh().operator->());
+                if (!mesh_data)
+                {
+                    continue;
+                }
+
+                const glm::mat4 model = mesh->transform.get_global_model_matrix();
+                if (!mesh_data->get_aabb().is_on_frustum(light_frustum, model))
+                {
+                    continue;
+                }
+
+                shader->set_mat4("model", model);
+                mesh_data->draw();
+            }
         }
     }
     shader->unuse();
@@ -185,39 +229,48 @@ int ShadowRenderer::get_shadow_index(const Light* light)
     return it == m_light_casters.end() ? -1 : static_cast<int>(it - m_light_casters.begin());
 }
 
-GLuint ShadowRenderer::get_light_preview_texture(const Light* light)
+int ShadowRenderer::get_light_cascade_count(const Light* light)
 {
-    if (light->get_type() == LightType::Point)
+    const int index = get_shadow_index(light);
+    if (index < 0 || light->get_type() == LightType::Point)
     {
         return 0;
     }
+    return static_cast<int>(m_shadow_data[index].map_params.y);
+}
 
-    const int layer = get_shadow_index(light);
+GLuint ShadowRenderer::get_light_preview_texture(const Light* light, const int cascade)
+{
     const GLuint source = get_shadow_map_texture();
-    if (layer < 0 || source == 0)
+    if (source == 0 || cascade < 0 || cascade >= get_light_cascade_count(light))
     {
         return 0;
     }
 
-    if (m_preview_view != 0)
-    {
-        glDeleteTextures(1, &m_preview_view);
-    }
-    glGenTextures(1, &m_preview_view);
-    glTextureView(m_preview_view, GL_TEXTURE_2D, source, GL_DEPTH_COMPONENT32F, 0, 1, static_cast<GLuint>(layer), 1);
+    const auto layer = static_cast<GLuint>(m_shadow_data[get_shadow_index(light)].pcss_params.w) + cascade;
 
-    glBindTexture(GL_TEXTURE_2D, m_preview_view);
+    GLuint& view = m_preview_views[cascade];
+    if (view != 0)
+    {
+        glDeleteTextures(1, &view);
+    }
+    glGenTextures(1, &view);
+    glTextureView(view, GL_TEXTURE_2D, source, GL_DEPTH_COMPONENT32F, 0, 1, layer, 1);
+
+    glBindTexture(GL_TEXTURE_2D, view);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
     glTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_RGBA, SWIZZLE_MASK);
     glBindTexture(GL_TEXTURE_2D, 0);
 
-    return m_preview_view;
+    return view;
 }
 
-void ShadowRenderer::select_casters(const vector<const Light*>& visible_lights, const glm::vec3& camera_position)
+void ShadowRenderer::select_casters(const vector<const Light*>& visible_lights, const Camera& camera)
 {
+    const glm::vec3 camera_position = camera.get_camera_position();
+
     m_light_casters.clear();
     m_shadow_data.clear();
 
@@ -257,6 +310,8 @@ void ShadowRenderer::select_casters(const vector<const Light*>& visible_lights, 
         }
     }
 
+    const int cascade_count = glm::clamp(m_settings.cascade_count, 1, MAX_SHADOW_CASCADES);
+
     // Prioritize only when the hardware/user layer limit is exceeded
     const auto trim = [](vector<Candidate>& list, const size_t limit)
     {
@@ -265,20 +320,26 @@ void ShadowRenderer::select_casters(const vector<const Light*>& visible_lights, 
         ranges::partial_sort(list, list.begin() + limit, [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
         list.resize(limit);
     };
-    trim(planar, m_max_layers);
+
+    // Each planar caster now consumes up to MAX_SHADOW_CASCADES layers
+    trim(planar, m_max_layers / MAX_SHADOW_CASCADES);
     trim(omni, m_max_cube_layers);
 
-    ensure_layer_capacity(planar.size());
+    ensure_layer_capacity(planar.size() * cascade_count);
     ensure_cube_capacity(omni.size());
 
+    GLuint next_layer = 0;
     for (const Candidate& candidate : planar)
     {
-        m_light_casters.push_back(candidate.light); m_shadow_data.push_back(build_shadow_data(*candidate.light));
+        m_light_casters.push_back(candidate.light);
+        m_shadow_data.push_back(build_shadow_data(*candidate.light, camera, next_layer, 0));
+        next_layer += cascade_count;
     }
     int cube_layer = 0;
     for (const Candidate& candidate : omni)
     {
-        m_light_casters.push_back(candidate.light); m_shadow_data.push_back(build_shadow_data(*candidate.light, cube_layer++));
+        m_light_casters.push_back(candidate.light);
+        m_shadow_data.push_back(build_shadow_data(*candidate.light, camera, 0, cube_layer++));
     }
 }
 
@@ -300,63 +361,149 @@ void ShadowRenderer::apply_resolution(GLuint resolution)
     m_shadow_fbo = make_unique<ShadowMapFrameBuffer>(resolution, m_shadow_fbo->get_layer_count(), "ShadowMap");
 }
 
-ShadowGPUData ShadowRenderer::build_shadow_data(const Light& light, int cube_layer)
+ShadowGPUData ShadowRenderer::build_shadow_data(const Light& light, const Camera& camera, const GLuint first_layer, const int cube_layer)
 {
     const ShadowSettings& settings = m_settings;
-    const glm::vec3 direction = glm::normalize(light.get_direction());
-    const glm::vec3 up = glm::abs(direction.y) > 0.99f ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
 
-    glm::vec3 eye;
-    glm::mat4 projection;
-    float far_plane;
-    float frustum_scale;
-    float is_perspective;
-    float light_size;
+    ShadowGPUData data;
+    data.bias_params = glm::vec4(settings.depth_bias_texels, settings.slope_bias_texels, settings.normal_offset_texels, static_cast<float>(settings.pcf_radius));
 
-    if (light.get_type() == LightType::Directional)
+    // Cube map is already angularly uniform for point lights
+    if (light.get_type() == LightType::Point)
     {
-        far_plane = settings.directional_depth_range;
-        frustum_scale = settings.directional_extent;
-        is_perspective = 0.0f;
-        light_size = glm::tan(glm::radians(settings.directional_angular_size_degrees * 0.5f));
-        eye = settings.directional_focus - direction * (far_plane * 0.5f); // box centered on focus along the light axis
-        projection = glm::ortho(-frustum_scale, frustum_scale, -frustum_scale, frustum_scale, settings.near_plane, far_plane);
-    }
-    else if (light.get_type() == LightType::Point)
-    {
-        far_plane = glm::min(light.get_effective_radius(), settings.point_max_range);
-        ShadowGPUData data;
-        data.bias_params = glm::vec4(settings.depth_bias_texels, settings.slope_bias_texels, settings.normal_offset_texels, static_cast<float>(settings.pcf_radius));
+        const float far_plane = glm::min(light.get_effective_radius(), settings.point_max_range);
         data.projection_params = glm::vec4(settings.near_plane, far_plane, 1.0f, 2.0f);
         data.map_params = glm::vec4(static_cast<float>(settings.point_resolution), 1.0f, 0.0f, 0.0f);
         data.pcss_params = glm::vec4(0.0f, static_cast<float>(glm::clamp(settings.filter_samples, 1, 32)), 0.0f, static_cast<float>(cube_layer));
         return data;
     }
-    else // Spotlight for now, others will follow
+
+    const bool is_directional = light.get_type() == LightType::Directional;
+    const int cascade_count = glm::clamp(settings.cascade_count, 1, MAX_SHADOW_CASCADES);
+    const float resolution = static_cast<float>(settings.resolution);
+
+    const glm::vec3 direction = glm::normalize(light.get_direction());
+    const glm::vec3 up = glm::abs(direction.y) > 0.99f ? glm::vec3(0.0f, 0.0f, 1.0f) : glm::vec3(0.0f, 1.0f, 0.0f);
+
+    // Camera depth splits
+    const float camera_near = camera.get_near_plane();
+    const float shadow_far = glm::max(glm::min(camera.get_far_plane(), settings.cascade_max_distance), camera_near + 0.1f);
+    auto splits = build_cascade_splits(camera_near, shadow_far, cascade_count, settings.cascade_split_lambda);
+
+    float light_size;
+    float is_perspective;
+
+    if (is_directional)
     {
-        // Cone half-angle = outer angle + cone size (see Light::recompute_cone_cutoffs)
-        const float half_angle = light.get_cone_angle_outer_cutoff() + light.get_cone_size() + settings.spot_fov_margin_degrees;
-        const float fov = glm::radians(glm::min(half_angle * 2.0f, 170.0f));
-        far_plane = glm::min(light.get_effective_radius(), settings.spot_max_range);
-        frustum_scale = glm::tan(fov * 0.5f);
+        is_perspective = 0.0f;
+        light_size = glm::tan(glm::radians(settings.directional_angular_size_degrees * 0.5f));
+
+        const float extension = settings.cascade_caster_extension;
+        for (int i = 0; i < cascade_count; ++i)
+        {
+            const auto corners = build_slice_corners(camera, i == 0 ? camera_near : splits[i - 1], splits[i]);
+
+            // Bounding sphere: rotation-invariant, so no shimmering on camera rotation
+            glm::vec3 center(0.0f);
+            for (const glm::vec3& corner : corners) center += corner;
+            center /= 8.0f;
+            float radius = 0.0f;
+            for (const glm::vec3& corner : corners) radius = glm::max(radius, glm::distance(corner, center));
+            radius = glm::ceil(radius * 16.0f) / 16.0f;
+
+            const glm::vec3 eye = center - direction * (radius + extension);
+            const glm::mat4 view = glm::lookAt(eye, center, up);
+            const float far_plane = extension + 2.0f * radius;
+            glm::mat4 projection = glm::ortho(-radius, radius, -radius, radius, settings.near_plane, far_plane);
+
+            if (settings.cascade_stabilize) // snap world origin to the texel grid
+            {
+                const glm::vec4 origin = projection * view * glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
+                const float half_resolution = resolution * 0.5f;
+                const glm::vec2 texel_position = glm::vec2(origin) * half_resolution;
+                const glm::vec2 offset = (glm::round(texel_position) - texel_position) / half_resolution;
+                projection[3][0] += offset.x;
+                projection[3][1] += offset.y;
+            }
+
+            data.light_space_matrix[i] = projection * view;
+            data.cascade_scales[i] = radius;
+            data.cascade_far[i] = far_plane;
+        }
+    }
+    else // Spotlight for now
+    {
+        // Cropped per cascade to the camera slice
         is_perspective = 1.0f;
         light_size = settings.spot_light_radius;
-        eye = light.transform.get_global_position();
-        projection = glm::perspective(fov, 1.0f, settings.near_plane, far_plane);
+
+        const float half_angle = light.get_cone_angle_outer_cutoff() + light.get_cone_size() + settings.spot_fov_margin_degrees;
+        const float fov = glm::radians(glm::min(half_angle * 2.0f, 170.0f));
+        const float far_plane = glm::min(light.get_effective_radius(), settings.spot_max_range);
+        const float frustum_scale = glm::tan(fov * 0.5f);
+        const glm::vec3 eye = light.transform.get_global_position();
+        const glm::mat4 base = glm::perspective(fov, 1.0f, settings.near_plane, far_plane) * glm::lookAt(eye, eye + direction, up);
+
+        for (int i = 0; i < cascade_count; ++i)
+        {
+            float half_extent = 1.0f;
+            glm::vec2 crop_center(0.0f);
+
+            if (cascade_count > 1)
+            {
+                const auto corners = build_slice_corners(camera, i == 0 ? camera_near : splits[i - 1], splits[i]);
+                glm::vec2 min_ndc(FLT_MAX), max_ndc(-FLT_MAX);
+                bool valid = true;
+                for (const glm::vec3& corner : corners)
+                {
+                    const glm::vec4 clip = base * glm::vec4(corner, 1.0f);
+                    if (clip.w <= 1e-4f)
+                    {
+                        valid = false; break;
+                    }
+                    const glm::vec2 ndc = glm::vec2(clip) / clip.w;
+                    min_ndc = glm::min(min_ndc, ndc);
+                    max_ndc = glm::max(max_ndc, ndc);
+                }
+                if (valid)
+                {
+                    min_ndc = glm::clamp(min_ndc, glm::vec2(-1.0f), glm::vec2(1.0f));
+                    max_ndc = glm::clamp(max_ndc, glm::vec2(-1.0f), glm::vec2(1.0f));
+                    if (min_ndc.x < max_ndc.x && min_ndc.y < max_ndc.y)
+                    {
+                        crop_center = (min_ndc + max_ndc) * 0.5f;
+                        half_extent = glm::clamp(glm::max(max_ndc.x - min_ndc.x, max_ndc.y - min_ndc.y) * 0.5f, 0.05f, 1.0f);
+                    }
+                }
+            }
+
+            glm::mat4 crop(1.0f);
+            crop[0][0] = 1.0f / half_extent;
+            crop[1][1] = 1.0f / half_extent;
+            crop[3][0] = -crop_center.x / half_extent;
+            crop[3][1] = -crop_center.y / half_extent;
+
+            data.light_space_matrix[i] = crop * base;
+            data.cascade_scales[i] = frustum_scale * half_extent;
+            data.cascade_far[i] = far_plane;
+        }
+
+        if (cascade_count == 1)
+        {
+            splits.fill(1e30f); // a single spot map covers everything
+        }
     }
 
     const int flags = (settings.pcss_enabled ? 1 : 0) | (settings.receiver_plane_bias ? 2 : 0);
 
-    ShadowGPUData data;
-    data.light_space_matrix = projection * glm::lookAt(eye, eye + direction, up);
-    data.bias_params = glm::vec4(settings.depth_bias_texels, settings.slope_bias_texels, settings.normal_offset_texels, static_cast<float>(settings.pcf_radius));
-    data.projection_params = glm::vec4(settings.near_plane, far_plane, frustum_scale, is_perspective);
-    data.map_params = glm::vec4(static_cast<float>(settings.resolution), 1.0f, light_size, settings.max_filter_radius_texels);
+    data.projection_params = glm::vec4(settings.near_plane, data.cascade_far[0], data.cascade_scales[0], is_perspective);
+    data.map_params = glm::vec4(resolution, static_cast<float>(cascade_count), light_size, settings.max_filter_radius_texels);
     data.pcss_params = glm::vec4(
         static_cast<float>(glm::clamp(settings.blocker_samples, 1, 64)),
         static_cast<float>(glm::clamp(settings.filter_samples, 1, 128)),
         static_cast<float>(flags),
-        0.0f);
+        static_cast<float>(first_layer));
+    data.cascade_splits = glm::vec4(splits[0], splits[1], splits[2], 0.0f);
     return data;
 }
 
@@ -396,9 +543,9 @@ void ShadowRenderer::render_point_lights()
     for (size_t i = 0; i < m_light_casters.size(); ++i)
     {
         const Light* light = m_light_casters[i];
-        if (light->get_type() != LightType::Point)
+        if (!ranges::any_of(m_light_casters, [](const Light* l) { return l->get_type() == LightType::Point; }))
         {
-            continue;
+            return;
         }
 
         const ShadowGPUData& data = m_shadow_data[i];

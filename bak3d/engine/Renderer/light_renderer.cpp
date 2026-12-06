@@ -28,8 +28,11 @@ void LightRenderer::shutdown()
     m_staging_lights.clear();
 }
 
-void LightRenderer::update_and_upload_data(const std::vector<Light*>& active_lights, const Frustum& frustum, const glm::vec3& camera_position, bool allow_shadows)
+void LightRenderer::update_and_upload_data(const std::vector<Light*>& active_lights, const Camera& camera, bool allow_shadows)
 {
+    const Frustum frustum = camera.get_frustum();
+    const glm::vec3 camera_position = camera.get_camera_position();
+
     m_staging_lights.clear();
 
     // Cull
@@ -52,7 +55,7 @@ void LightRenderer::update_and_upload_data(const std::vector<Light*>& active_lig
     // Pick shadow casters among the survivors (skipped for the asset preview scene)
     if (allow_shadows)
     {
-        ShadowRenderer::select_casters(visible_lights, camera_position);
+        ShadowRenderer::select_casters(visible_lights, camera);
     }
 
     // Build payloads, tagging casters with their shadow layer

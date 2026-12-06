@@ -229,7 +229,7 @@ GLuint Renderer::process_asset_captures()
 	}
 
 	const Camera* preview_camera = preview_scene->get_current_editor_camera();
-	LightRenderer::update_and_upload_data(preview_scene->get_all_lights(), preview_camera->get_frustum(), preview_camera->get_camera_position(), false);
+	LightRenderer::update_and_upload_data(preview_scene->get_all_lights(), *preview_camera, false);
 
 	r_preview_fbo->bind();
 	glClearColor(0.15f, 0.15f, 0.18f, 1.0f);
