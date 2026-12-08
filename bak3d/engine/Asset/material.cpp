@@ -77,6 +77,27 @@ namespace
             v[12].get<float>(), v[13].get<float>(), v[14].get<float>(), v[15].get<float>()
         };
     }
+
+    const unordered_map<string, MaterialPropertyType> TYPE_BY_NAME =
+    {
+        {"bool", MaterialPropertyType::Bool}, {"int", MaterialPropertyType::Int}, {"uint", MaterialPropertyType::UInt},
+        {"float", MaterialPropertyType::Float}, {"vec2", MaterialPropertyType::Vec2}, {"vec3", MaterialPropertyType::Vec3},
+        {"vec4", MaterialPropertyType::Vec4}, {"mat2", MaterialPropertyType::Mat2}, {"mat3", MaterialPropertyType::Mat3},
+        {"mat4", MaterialPropertyType::Mat4}, {"sampler2D", MaterialPropertyType::Sampler2D}, {"samplerCube", MaterialPropertyType::SamplerCube}
+    };
+
+    aiTextureType get_texture_slot_by_name(const string& uniform_name, const MaterialPropertyType type)
+    {
+        if (type == MaterialPropertyType::SamplerCube)
+            return aiTextureType_DIFFUSE;
+        if (uniform_name == "material.diffuse_texture")
+            return aiTextureType_DIFFUSE;
+        if (uniform_name == "material.specular_texture")
+            return aiTextureType_SPECULAR;
+        if (uniform_name == "material.normal_texture")
+            return aiTextureType_NORMALS;
+        return aiTextureType_NONE;
+    }
 }
 
 Material::Material(const string& path, const string& file_name, const ShaderRef& shader)
@@ -107,6 +128,8 @@ Material::Material(const Material& other_material)
     m_mat2_uniforms = other_material.m_mat2_uniforms;
     m_mat3_uniforms = other_material.m_mat3_uniforms;
     m_mat4_uniforms = other_material.m_mat4_uniforms;
+
+    m_properties = other_material.m_properties;
 }
 
 void Material::load_from_file(const string& path)
@@ -125,10 +148,17 @@ void Material::load_from_file(const string& path)
 
     m_shader = ResourceManager::get_shader(shader_name);
 
+    m_properties.clear();
+
     for (auto& [uniform_name, entry] : j.at("uniforms").items())
     {
         const string type = entry.at("type").get<string>();
         const auto& val = entry.at("value");
+        const auto type_it = TYPE_BY_NAME.find(type);
+        if (type_it == TYPE_BY_NAME.end())
+        {
+            throw runtime_error("Unknown uniform type: " + type);
+        }
 
         if      (type == "bool")  set_bool (uniform_name, val.get<bool>());
         else if (type == "int")   set_int  (uniform_name, val.get<int>());
@@ -172,6 +202,8 @@ void Material::load_from_file(const string& path)
         {
             throw runtime_error("Unknown uniform type: " + type);
         }
+
+        add_property(uniform_name, type_it->second, get_texture_slot_by_name(uniform_name, type_it->second));
     }
 
     apply();
@@ -193,79 +225,34 @@ void Material::save_to_file() const
     j["shader"] = m_shader->get_object_name();
 
     ordered_json uniforms;
+    const auto vec_to_json = [](const auto& v) { ordered_json a = ordered_json::array(); for (int i = 0; i < v.length(); ++i) a.push_back(v[i]); return a; };
+    const auto mat_to_json = [](const auto& m) { ordered_json a = ordered_json::array(); for (int c = 0; c < m.length(); ++c) for (int r = 0; r < m[c].length(); ++r) a.push_back(m[c][r]); return a; };
 
-    for (const auto& [name, value] : m_uniform_flags)
-        uniforms[name] = { {"type", "bool"}, {"value", value} };
-
-    for (const auto& [name, value] : m_int_uniforms)
+    for (const auto& [name, type, texture_slot] : m_properties)
     {
-        if (name == "material.diffuse_texture" || name == "material.specular_texture" || name == "material.normal_texture")
+        const string& n = name;
+        ordered_json entry;
+        switch (type)
         {
-            continue;
+            case MaterialPropertyType::Bool:  entry = { {"type", "bool"},  {"value", m_uniform_flags.at(n)} }; break;
+            case MaterialPropertyType::Int:   entry = { {"type", "int"},   {"value", m_int_uniforms.at(n)} }; break;
+            case MaterialPropertyType::UInt:  entry = { {"type", "uint"},  {"value", m_uint_uniforms.at(n)} }; break;
+            case MaterialPropertyType::Float: entry = { {"type", "float"}, {"value", m_float_uniforms.at(n)} }; break;
+            case MaterialPropertyType::Vec2:  entry = { {"type", "vec2"},  {"value", vec_to_json(m_vec2_uniforms.at(n))} }; break;
+            case MaterialPropertyType::Vec3:  entry = { {"type", "vec3"},  {"value", vec_to_json(m_vec3_uniforms.at(n))} }; break;
+            case MaterialPropertyType::Vec4:  entry = { {"type", "vec4"},  {"value", vec_to_json(m_vec4_uniforms.at(n))} }; break;
+            case MaterialPropertyType::Mat2:  entry = { {"type", "mat2"},  {"value", mat_to_json(m_mat2_uniforms.at(n))} }; break;
+            case MaterialPropertyType::Mat3:  entry = { {"type", "mat3"},  {"value", mat_to_json(m_mat3_uniforms.at(n))} }; break;
+            case MaterialPropertyType::Mat4:  entry = { {"type", "mat4"},  {"value", mat_to_json(m_mat4_uniforms.at(n))} }; break;
+            case MaterialPropertyType::Sampler2D:
+            case MaterialPropertyType::SamplerCube:
+                if (!m_texture_names.contains(texture_slot)) continue; // no texture assigned
+                entry = { {"type", type == MaterialPropertyType::Sampler2D ? "sampler2D" : "samplerCube"},
+                          {"value", m_texture_names.at(texture_slot)} };
+                break;
         }
-        uniforms[name] = { {"type", "int"}, {"value", value} };
+        uniforms[n] = std::move(entry);
     }
-
-    for (const auto& [name, value] : m_uint_uniforms)
-        uniforms[name] = { {"type", "uint"}, {"value", value} };
-
-    for (const auto& [name, value] : m_float_uniforms)
-        uniforms[name] = { {"type", "float"}, {"value", value} };
-
-    for (const auto& [name, value] : m_vec2_uniforms)
-        uniforms[name] = { {"type", "vec2"}, {"value", {value.x, value.y}} };
-
-    for (const auto& [name, value] : m_vec3_uniforms)
-        uniforms[name] = { {"type", "vec3"}, {"value", {value.x, value.y, value.z}} };
-
-    for (const auto& [name, value] : m_vec4_uniforms)
-        uniforms[name] = { {"type", "vec4"}, {"value", {value.x, value.y, value.z, value.w}} };
-
-    for (const auto& [name, value] : m_mat2_uniforms)
-        uniforms[name] = { {"type", "mat2"}, {"value", {
-            value[0][0], value[0][1],
-            value[1][0], value[1][1]
-        }}};
-
-    for (const auto& [name, value] : m_mat3_uniforms)
-        uniforms[name] = { {"type", "mat3"}, {"value", {
-            value[0][0], value[0][1], value[0][2],
-            value[1][0], value[1][1], value[1][2],
-            value[2][0], value[2][1], value[2][2]
-        }}};
-
-    for (const auto& [name, value] : m_mat4_uniforms)
-        uniforms[name] = { {"type", "mat4"}, {"value", {
-            value[0][0], value[0][1], value[0][2], value[0][3],
-            value[1][0], value[1][1], value[1][2], value[1][3],
-            value[2][0], value[2][1], value[2][2], value[2][3],
-            value[3][0], value[3][1], value[3][2], value[3][3]
-        }}};
-
-    if (m_texture_names.contains(aiTextureType_DIFFUSE))
-    {
-        uniforms["material.diffuse_texture"] = {
-            {"type", "sampler2D"},
-            {"value", m_texture_names.at(aiTextureType_DIFFUSE)}
-        };
-    }
-
-    if (m_texture_names.contains(aiTextureType_SPECULAR))
-    {
-        uniforms["material.specular_texture"] = {
-            {"type", "sampler2D"},
-            {"value", m_texture_names.at(aiTextureType_SPECULAR)}
-        };
-    }
-
-    if (m_texture_names.contains(aiTextureType_NORMALS))
-    {
-        uniforms["material.normal_texture"] = {
-            {"type", "sampler2D"},
-            {"value", m_texture_names.at(aiTextureType_NORMALS)}
-        };
-    }
-
     j["uniforms"] = uniforms;
 
     // Write to file
@@ -423,4 +410,9 @@ bool Material::has_uniform(const std::string& key_name) const
             || m_mat2_uniforms.contains(key_name)
             || m_mat3_uniforms.contains(key_name)
             || m_mat4_uniforms.contains(key_name);
+}
+
+void Material::add_property(std::string name, const MaterialPropertyType type, const aiTextureType slot)
+{
+    m_properties.push_back({ std::move(name), type, slot });
 }

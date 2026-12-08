@@ -36,6 +36,35 @@ THE SOFTWARE.
 #include "texture.h"
 
 /*
+ * Material Property Types that are found within its shader
+ */
+enum class MaterialPropertyType : uint8_t
+{
+    Bool,
+    Int,
+    UInt,
+    Float,
+    Vec2,
+    Vec3,
+    Vec4,
+    Mat2,
+    Mat3,
+    Mat4,
+    Sampler2D,
+    SamplerCube
+};
+
+/*
+ * Ordered descriptor of one uniform as declared in the material file. Values live in the typed maps.
+ */
+struct MaterialProperty
+{
+    std::string name;
+    MaterialPropertyType type;
+    aiTextureType texture_slot = aiTextureType_NONE; // samplers only
+};
+
+/*
  * Material class that sets parameters to be sent to a specific shader used by a renderable component.
  * Materials for now are created at runtime and are not a file asset.
  */
@@ -56,6 +85,9 @@ class Material : public Asset
     std::unordered_map<std::string, glm::mat2> m_mat2_uniforms;
     std::unordered_map<std::string, glm::mat3> m_mat3_uniforms;
     std::unordered_map<std::string, glm::mat4> m_mat4_uniforms;
+
+    // Ordered container for uniforms
+    std::vector<MaterialProperty> m_properties;
 
 public:
     Material() = default;
@@ -108,4 +140,7 @@ public:
     glm::mat2 get_mat2(const std::string& key_name) { return m_mat2_uniforms[key_name]; }
     glm::mat3 get_mat3(const std::string& key_name) { return m_mat3_uniforms[key_name]; }
     glm::mat4 get_mat4(const std::string& key_name) { return m_mat4_uniforms[key_name]; }
+
+    const std::vector<MaterialProperty>& get_properties() const { return m_properties; }
+    void add_property(std::string name, MaterialPropertyType type, aiTextureType slot = aiTextureType_NONE);
 };

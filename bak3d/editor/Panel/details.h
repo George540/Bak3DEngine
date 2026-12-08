@@ -50,4 +50,5 @@ private:
     void draw_model_section();
     void draw_particle_system_section(ParticleSystem* particle_system);
     void draw_particle_emitter_section(ParticleEmitter& emitter);
+    void draw_material_section(const MaterialRef& material);
 };
