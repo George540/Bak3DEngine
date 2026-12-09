@@ -353,6 +353,26 @@ bool ImGuiB3D::PropertyImageButton(const char* label, const char* tooltip_desc, 
             tint_col);
 }
 
+bool ImGuiB3D::PropertyInputField(const char* label, std::string* value, const char* tooltip_desc)
+{
+    ImGui::TextUnformatted(label);
+    if (tooltip_desc)
+    {
+        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+    }
+    ImGui::SetNextItemWidth(align_to_label_column());
+    const auto label_str = "##" + string(label);
+
+    char buffer[32];
+    strncpy_s(buffer, value->c_str(), _TRUNCATE);
+    const bool committed = ImGui::InputText(label_str.c_str(), buffer, IM_ARRAYSIZE(buffer), ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+    if (committed)
+    {
+        *value = buffer;
+    }
+    return committed;
+}
+
 string ImGuiB3D::TruncateLabel(const string& label, const float tile_width)
 {
     const float char_width = ImGui::CalcTextSize("A").x;

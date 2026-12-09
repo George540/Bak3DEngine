@@ -80,6 +80,53 @@ void ResourceManager::reload_shaders()
     B3D_LOG_INFO("Reloading shaders complete.");
 }
 
+bool ResourceManager::rename_material(const std::string& old_name, const std::string& new_name)
+{
+    const bool valid_name = !new_name.empty() && ranges::all_of(new_name, [](const unsigned char c) { return isalnum(c) || c == '_' || c == '-'; });
+    if (!valid_name)
+    {
+        B3D_LOG_WARNING("Invalid material name '%s'. Use letters, digits, '_' or '-'.", new_name.c_str());
+        return false;
+    }
+    if (Materials.contains(new_name))
+    {
+        B3D_LOG_WARNING("A material named '%s' already exists.", new_name.c_str());
+        return false;
+    }
+    if (!Materials.contains(old_name))
+    {
+        return false;
+    }
+
+    const MaterialRef material = Materials.get(old_name);
+    if (!material || material->is_default())
+    {
+        return false;
+    }
+
+    const filesystem::path old_path(material->get_path());
+    const filesystem::path new_path = old_path.parent_path() / (new_name + ".json");
+    if (filesystem::exists(old_path))
+    {
+        error_code error;
+        filesystem::rename(old_path, new_path, error);
+        if (error)
+        {
+            B3D_LOG_ERROR("Could not rename material file: %s", error.message().c_str());
+            return false;
+        }
+    }
+
+    material->set_path(new_path.generic_string());
+    material->set_file_name(new_name + ".json");
+    material->set_object_name(new_name + ".json"); // matches how Asset names it at load
+    Materials.rename(old_name, new_name);
+    ++RenameRevision;
+
+    B3D_LOG_INFO("Renamed material '%s' to '%s'.", old_name.c_str(), new_name.c_str());
+    return true;
+}
+
 void ResourceManager::initialize_shaders()
 {
     // Get directory and files

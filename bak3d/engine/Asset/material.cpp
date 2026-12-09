@@ -98,6 +98,12 @@ namespace
             return aiTextureType_NORMALS;
         return aiTextureType_NONE;
     }
+
+    constexpr pair<const char*, MaterialPropertyDisplayType> DISPLAY_NAMES[] =
+    {
+        {"default", MaterialPropertyDisplayType::Default}, {"bool", MaterialPropertyDisplayType::Bool}, {"float", MaterialPropertyDisplayType::Float}, {"vec3", MaterialPropertyDisplayType::Vec3}, {"transform3", MaterialPropertyDisplayType::Transform3},
+        {"color3", MaterialPropertyDisplayType::Color3}, {"color4", MaterialPropertyDisplayType::Color4}, {"channels", MaterialPropertyDisplayType::Channels}, {"texture", MaterialPropertyDisplayType::Texture}, {"cubemap", MaterialPropertyDisplayType::Cubemap}
+    };
 }
 
 Material::Material(const string& path, const string& file_name, const ShaderRef& shader)
@@ -117,6 +123,7 @@ Material::Material(const Material& other_material)
     : Asset(other_material.get_path(), other_material.get_file_name() + "_copy")
 {
     m_shader = other_material.m_shader;
+    m_is_default = other_material.m_is_default;
     
     m_uniform_flags = other_material.m_uniform_flags;
     m_int_uniforms = other_material.m_int_uniforms;
@@ -144,10 +151,10 @@ void Material::load_from_file(const string& path)
     file >> j;
 
     const string material_name = FileLoader::get_name_from_path(path);
-    const string shader_name   = j.at("shader").get<string>();
+    const string shader_name = j.at("shader").get<string>();
 
     m_shader = ResourceManager::get_shader(shader_name);
-
+    m_is_default = j.value("is_default", true);
     m_properties.clear();
 
     for (auto& [uniform_name, entry] : j.at("uniforms").items())
@@ -203,7 +210,28 @@ void Material::load_from_file(const string& path)
             throw runtime_error("Unknown uniform type: " + type);
         }
 
-        add_property(uniform_name, type_it->second, get_texture_slot_by_name(uniform_name, type_it->second));
+        MaterialProperty property;
+        property.name = uniform_name;
+        property.type = type_it->second;
+        property.texture_slot = get_texture_slot_by_name(uniform_name, property.type);
+        property.is_hidden = entry.value("is_hidden", false);
+        property.label = entry.value("label", string());
+        if (entry.contains("channel_labels"))
+        {
+            property.channel_labels = entry.at("channel_labels").get<vector<string>>();
+        }
+
+        MaterialPropertyDisplayType display = MaterialPropertyDisplayType::Default;
+        const string display_name = entry.value("classification", string("default"));
+        MaterialPropertyDisplayType property_display_type = string_to_display_property_type(display_name);
+        if (property_display_type == MaterialPropertyDisplayType::Default)
+        {
+            B3D_LOG_WARNING("Material '%s': invalid classification '%s' for uniform '%s' (%s). Falling back to default.", path.c_str(), display_name.c_str(), uniform_name.c_str(), type.c_str());
+            display = MaterialPropertyDisplayType::Default;
+        }
+        property.display_type = property_display_type;
+
+        m_properties.push_back(std::move(property));
     }
 
     apply();
@@ -216,6 +244,11 @@ void Material::save_to_file() const
         B3D_LOG_ERROR("Material has no path to save to.");
         return;
     }
+    if (m_is_default)
+    {
+        B3D_LOG_WARNING("Default materials are read-only. Not saving '%s'.", m_path.c_str());
+        return;
+    }
 
     // Create directories if they don't exist
     std::filesystem::create_directories(std::filesystem::path(m_path).parent_path());
@@ -223,12 +256,13 @@ void Material::save_to_file() const
     ordered_json j;
 
     j["shader"] = m_shader->get_object_name();
+    j["is_default"] = m_is_default;
 
     ordered_json uniforms;
     const auto vec_to_json = [](const auto& v) { ordered_json a = ordered_json::array(); for (int i = 0; i < v.length(); ++i) a.push_back(v[i]); return a; };
     const auto mat_to_json = [](const auto& m) { ordered_json a = ordered_json::array(); for (int c = 0; c < m.length(); ++c) for (int r = 0; r < m[c].length(); ++r) a.push_back(m[c][r]); return a; };
 
-    for (const auto& [name, type, texture_slot] : m_properties)
+    for (const auto& [name, type, display_type, texture_slot, is_hidden, label, channel_labels] : m_properties)
     {
         const string& n = name;
         ordered_json entry;
@@ -250,6 +284,16 @@ void Material::save_to_file() const
                 entry = { {"type", type == MaterialPropertyType::Sampler2D ? "sampler2D" : "samplerCube"},
                           {"value", m_texture_names.at(texture_slot)} };
                 break;
+        }
+        entry["classification"] = display_property_type_to_string(display_type);
+        entry["is_hidden"] = is_hidden;
+        if (!label.empty())
+        {
+            entry["label"] = label;
+        }
+        if (!channel_labels.empty())
+        {
+            entry["channel_labels"] = channel_labels;
         }
         uniforms[n] = std::move(entry);
     }
@@ -412,7 +456,7 @@ bool Material::has_uniform(const std::string& key_name) const
             || m_mat4_uniforms.contains(key_name);
 }
 
-void Material::add_property(std::string name, const MaterialPropertyType type, const aiTextureType slot)
+/*void Material::add_property(std::string name, const MaterialPropertyType type, const aiTextureType slot)
 {
     m_properties.push_back({ std::move(name), type, slot });
-}
+}*/

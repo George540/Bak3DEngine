@@ -1,8 +1,9 @@
 {
     "shader": "skybox",
+	"is_default": true,
     "uniforms": {
-		"cubemap": 	 { "type": "samplerCube",  "value": "Cubemap_Sky_04-512x512.png" },
-        "tint":      { "type": "vec3",  "value": [1.0, 1.0, 1.0] },
-        "intensity": { "type": "float", "value": 1.0 }
+		"cubemap": 	 { "type": "samplerCube", "classification": "cubemap", "is_hidden": false, "value": "Cubemap_Sky_04-512x512.png" },
+        "tint":      { "type": "vec3", "classification": "color3", "is_hidden": false, "value": [1.0, 1.0, 1.0] },
+        "intensity": { "type": "float", "classification": "float", "is_hidden": false, "value": 1.0 }
     }
 }

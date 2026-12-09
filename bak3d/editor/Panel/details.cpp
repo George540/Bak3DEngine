@@ -50,8 +50,6 @@ namespace
 
     char selected_object_name_buffer[64] = "";
 
-    enum class PropertyDisplay { Hidden, Toggle, Float, Vec3, Transform3, Color3, Color4, Channels4, Texture, Cubemap, Unsupported };
-
     // Vec4 uniforms whose channels each mean something different get split into separate labelled properties.
     // Fill in for different exceptions.
     const unordered_map<string, array<const char*, 4>> CHANNEL_LABELS =
@@ -115,37 +113,6 @@ namespace
         return *selected_name != before_pick;
     }
 
-    PropertyDisplay classify_property(const MaterialProperty& property)
-    {
-        const string& name = property.name;
-        if (name == "model")
-        {
-            return PropertyDisplay::Hidden;
-        }
-        if (CHANNEL_LABELS.contains(name))
-        {
-            return PropertyDisplay::Channels4;
-        }
-
-        const bool is_color = ImGuiB3D::StringContainsIgnoreCase(name, "color") || ImGuiB3D::StringContainsIgnoreCase(name, "tint");
-        const bool is_transform = ImGuiB3D::StringContainsIgnoreCase(name, "position") || ImGuiB3D::StringContainsIgnoreCase(name, "rotation")
-                               || ImGuiB3D::StringContainsIgnoreCase(name, "scale") || ImGuiB3D::StringContainsIgnoreCase(name, "offset");
-
-        switch (property.type)
-        {
-            case MaterialPropertyType::Bool: return PropertyDisplay::Toggle;
-            case MaterialPropertyType::Float: return PropertyDisplay::Float;
-            case MaterialPropertyType::Vec3: return is_color ? PropertyDisplay::Color3 : (is_transform ? PropertyDisplay::Transform3 : PropertyDisplay::Vec3);
-            case MaterialPropertyType::Vec4: return is_color ? PropertyDisplay::Color4 : PropertyDisplay::Unsupported;
-            case MaterialPropertyType::Sampler2D: return property.texture_slot == aiTextureType_NONE ? PropertyDisplay::Hidden : PropertyDisplay::Texture;
-            case MaterialPropertyType::SamplerCube: return PropertyDisplay::Cubemap;
-            case MaterialPropertyType::Mat2:
-            case MaterialPropertyType::Mat3:
-            case MaterialPropertyType::Mat4: return PropertyDisplay::Hidden;
-            default: return PropertyDisplay::Unsupported; // int, uint, vec2 for now. Add widgets here when needed.
-        }
-    }
-
     // Convert to readable display: For example, "material.use_diffuse_texture" to "Use Diffuse Texture"
     string make_label(const string& name)
     {
@@ -162,77 +129,77 @@ namespace
     void draw_material_property(Material& material, const MaterialProperty& property)
     {
         const string label = make_label(property.name);
-        const char* l = label.c_str();
-        const string& n = property.name;
-        const PropertyDisplay display = classify_property(property);
+        const char* property_label = label.c_str();
+        const string& property_name = property.name;
+        const MaterialPropertyDisplayType display = property.display_type;
 
         switch (display)
         {
-            case PropertyDisplay::Hidden: break;
-            case PropertyDisplay::Toggle:
+            case MaterialPropertyDisplayType::Default: break;
+            case MaterialPropertyDisplayType::Bool:
             {
-                bool v = material.get_bool(n);
-                if (ImGuiB3D::PropertyToggle(l, &v)) material.set_bool(n, v);
+                bool bool_value = material.get_bool(property_name);
+                if (ImGuiB3D::PropertyToggle(property_label, &bool_value)) material.set_bool(property_name, bool_value);
                 break;
             }
-            case PropertyDisplay::Float:
+            case MaterialPropertyDisplayType::Float:
             {
-                float v = material.get_float(n);
-                if (ImGuiB3D::PropertyDragFloat(l, &v, 0.01f)) material.set_float(n, v);
+                float float_value = material.get_float(property_name);
+                if (ImGuiB3D::PropertyDragFloat(property_label, &float_value, 0.01f)) material.set_float(property_name, float_value);
                 break;
             }
-            case PropertyDisplay::Vec3:
-            case PropertyDisplay::Transform3:
+            case MaterialPropertyDisplayType::Vec3:
+            case MaterialPropertyDisplayType::Transform3:
             {
-                glm::vec3 v = material.get_vec3(n);
-                if (ImGuiB3D::PropertyDragFloat3(l, &v, 0.01f, 0.0f, 0.0f, "%.3f", nullptr, display == PropertyDisplay::Transform3)) material.set_vec3(n, v);
+                glm::vec3 transform3_Value = material.get_vec3(property_name);
+                if (ImGuiB3D::PropertyDragFloat3(property_label, &transform3_Value, 0.01f, 0.0f, 0.0f, "%.3f", nullptr, display == MaterialPropertyDisplayType::Transform3)) material.set_vec3(property_name, transform3_Value);
                 break;
             }
-            case PropertyDisplay::Color3:
+            case MaterialPropertyDisplayType::Color3:
             {
-                glm::vec3 v = material.get_vec3(n);
-                if (ImGuiB3D::ColorPicker3(l, &v)) material.set_vec3(n, v);
+                glm::vec3 color3_value = material.get_vec3(property_name);
+                if (ImGuiB3D::ColorPicker3(property_label, &color3_value)) material.set_vec3(property_name, color3_value);
                 break;
             }
-            case PropertyDisplay::Color4:
+            case MaterialPropertyDisplayType::Color4:
             {
-                glm::vec4 v = material.get_vec4(n);
-                if (ImGuiB3D::ColorPicker4(l, &v)) material.set_vec4(n, v);
+                glm::vec4 color4_value = material.get_vec4(property_name);
+                if (ImGuiB3D::ColorPicker4(property_label, &color4_value)) material.set_vec4(property_name, color4_value);
                 break;
             }
-            case PropertyDisplay::Channels4:
+            case MaterialPropertyDisplayType::Channels:
             {
-                glm::vec4 v = material.get_vec4(n);
-                const auto& labels = CHANNEL_LABELS.at(n);
+                glm::vec4 channels_values = material.get_vec4(property_name);
+                const auto& labels = CHANNEL_LABELS.at(property_name);
                 bool changed = false;
                 for (int i = 0; i < 4; ++i)
                 {
-                    changed |= ImGuiB3D::PropertyDragFloat(labels[i], &v[i], i == 3 ? 0.5f : 0.01f, 0.0f, FLT_MAX);
+                    changed |= ImGuiB3D::PropertyDragFloat(labels[i], &channels_values[i], i == 3 ? 0.5f : 0.01f, 0.0f, FLT_MAX);
                 }
-                if (changed) material.set_vec4(n, v);
+                if (changed)
+                {
+                    material.set_vec4(property_name, channels_values);
+                }
                 break;
             }
-            case PropertyDisplay::Texture:
+            case MaterialPropertyDisplayType::Texture:
             {
                 string texture_name = material.has_texture_of_type(property.texture_slot) ? material.get_texture_by_type(property.texture_slot) : "";
-                if (draw_property_button_selection_item(&texture_name, l, nullptr, ResourceManager::Textures, "Texture Selection"))
+                if (draw_property_button_selection_item(&texture_name, property_label, nullptr, ResourceManager::Textures, "Texture Selection"))
                 {
                     material.set_texture_by_type(property.texture_slot, texture_name);
                 }
                 break;
             }
-            case PropertyDisplay::Cubemap:
+            case MaterialPropertyDisplayType::Cubemap:
             {
                 string key = material.has_texture_of_type(property.texture_slot) ? FileLoader::get_name_from_filename(material.get_texture_by_type(property.texture_slot)) : "";
-                if (draw_property_button_selection_item(&key, l, nullptr, ResourceManager::Cubemaps, "Cubemap Selection"))
+                if (draw_property_button_selection_item(&key, property_label, nullptr, ResourceManager::Cubemaps, "Cubemap Selection"))
                 {
                     material.set_texture_by_type(property.texture_slot, key);
                 }
                 break;
             }
-            case PropertyDisplay::Unsupported:
-                ImGui::TextDisabled("%s (unsupported type)", l);
-                break;
         }
     }
 }
@@ -799,7 +766,7 @@ void Details::draw_particle_emitter_section(ParticleEmitter& emitter)
 
 void Details::draw_material_section(const MaterialRef& material)
 {
-    if (!material || material->get_properties().empty())
+    if (!material)
     {
         return;
     }
@@ -808,18 +775,37 @@ void Details::draw_material_section(const MaterialRef& material)
     if (ImGui::TreeNode("Material Properties"))
     {
         ImGui::PushID(material.operator->());
+        ImGui::BeginDisabled(material->is_default());
+
+        const string material_key = ResourceManager::Materials.find_name(material.operator->());
+        string name = material_key;
+        ImGui::BeginDisabled(material_key.empty());
+        if (ImGuiB3D::PropertyInputField("Name", &name, "Material file name. Press Enter to rename the file on disk.") && name != material_key)
+        {
+            ResourceManager::rename_material(material_key, name);
+        }
+        ImGui::EndDisabled();
+
+        ImGuiB3D::SeparatorWithSpacing(1);
+
         for (const MaterialProperty& property : material->get_properties())
         {
+            if (property.is_hidden)
+            {
+                continue;
+            }
             ImGui::PushID(property.name.c_str());
             draw_material_property(*material, property);
             ImGui::PopID();
         }
 
         ImGuiB3D::SeparatorWithSpacing();
-        if (ImGuiB3D::PropertyButton("Save", "Save to File", "Overwrite the material's file on disk with the current values."))
+        if (ImGuiB3D::PropertyButton("Save", "Save to File", "Overwrite the material's JSON file on disk with the current values."))
         {
             material->save_to_file();
         }
+
+        ImGui::EndDisabled();
         ImGui::PopID();
         ImGui::TreePop();
     }

@@ -52,9 +52,12 @@ public:
     static ResourceMap<Model> Models;
     static ResourceMap<PrimitiveData> Meshes;
 
+    inline static size_t RenameRevision = 0;
+
     static void initialize();
 
     static void reload_shaders();
+    static bool rename_material(const std::string& old_name, const std::string& new_name);
 
     static void add_shader(const std::string& name, Shader* shader) { Shaders.insert_or_swap(name, shader, [](const Shader* s) { return s != nullptr && s->is_shader_compiled(); }); }
     static void add_texture(const std::string& name, Texture2D* texture) { Textures.insert_or_swap(name, texture, [](const Texture2D* t) { return t != nullptr; }); }

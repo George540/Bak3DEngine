@@ -1,8 +1,9 @@
 {
   "shader": "particle",
+  "is_default": true,
   "uniforms": {
-    "sprite": { "type": "sampler2D",  "value": "particle_default.png" },
-	"model": { "type": "mat4",  "value": [
+    "sprite": { "type": "sampler2D", "classification": "texture", "is_hidden": false, "value": "particle_default.png" },
+	"model": { "type": "mat4", "classification": "mat4", "is_hidden": true, "value": [
       1,0,0,0,
       0,1,0,0,
       0,0,1,0,

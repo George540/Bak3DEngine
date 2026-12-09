@@ -1,8 +1,9 @@
 {
   "shader": "grid",
+  "is_default": true,
   "uniforms": {
-	"color": { "type": "vec3",  "value": [0.5, 0.5, 0.5] },
-    "model": { "type": "mat4",  "value": [
+	"color": { "type": "vec3", "classification": "color3", "is_hidden": false, "value": [0.5, 0.5, 0.5] },
+    "model": { "type": "mat4", "classification": "mat4", "is_hidden": true, "value": [
       1,0,0,0,
       0,1,0,0,
       0,0,1,0,

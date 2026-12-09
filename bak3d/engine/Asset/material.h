@@ -54,6 +54,28 @@ enum class MaterialPropertyType : uint8_t
     SamplerCube
 };
 
+enum class MaterialPropertyDisplayType : uint8_t
+{
+    Default,
+    Bool,
+    Int,
+    UInt,
+    Float,
+    Vec2,
+    Vec3,
+    Vec4,
+    Mat2,
+    Mat3,
+    Mat4,
+    Transform3,
+    Tranform4,
+    Color3,
+    Color4,
+    Channels,
+    Texture,
+    Cubemap
+};
+
 /*
  * Ordered descriptor of one uniform as declared in the material file. Values live in the typed maps.
  */
@@ -61,8 +83,61 @@ struct MaterialProperty
 {
     std::string name;
     MaterialPropertyType type;
+    MaterialPropertyDisplayType display_type = MaterialPropertyDisplayType::Default;
     aiTextureType texture_slot = aiTextureType_NONE; // samplers only
+    bool is_hidden = false;
+    std::string label;
+    std::vector<std::string> channel_labels;
 };
+
+ constexpr std::string_view display_property_type_to_string(MaterialPropertyDisplayType type) noexcept
+    {
+        switch (type)
+        {
+            case MaterialPropertyDisplayType::Default:    return "default";
+            case MaterialPropertyDisplayType::Bool:       return "bool";
+            case MaterialPropertyDisplayType::Int:        return "int";
+            case MaterialPropertyDisplayType::UInt:       return "uInt";
+            case MaterialPropertyDisplayType::Float:      return "float";
+            case MaterialPropertyDisplayType::Vec2:       return "vec2";
+            case MaterialPropertyDisplayType::Vec3:       return "vec3";
+            case MaterialPropertyDisplayType::Vec4:       return "vec4";
+            case MaterialPropertyDisplayType::Mat2:       return "mat2";
+            case MaterialPropertyDisplayType::Mat3:       return "mat3";
+            case MaterialPropertyDisplayType::Mat4:       return "mat4";
+            case MaterialPropertyDisplayType::Transform3: return "transform3";
+            case MaterialPropertyDisplayType::Tranform4:  return "tranform4";
+            case MaterialPropertyDisplayType::Color3:     return "color3";
+            case MaterialPropertyDisplayType::Color4:     return "color4";
+            case MaterialPropertyDisplayType::Channels:   return "channels";
+            case MaterialPropertyDisplayType::Texture:    return "texture";
+            case MaterialPropertyDisplayType::Cubemap:    return "cubemap";
+        }
+        return "unknown";
+    }
+
+    constexpr MaterialPropertyDisplayType string_to_display_property_type(std::string_view property_label_name) noexcept
+    {
+        if (property_label_name == "bool")       return MaterialPropertyDisplayType::Bool;
+        if (property_label_name == "int")        return MaterialPropertyDisplayType::Int;
+        if (property_label_name == "uint")       return MaterialPropertyDisplayType::UInt;
+        if (property_label_name == "float")      return MaterialPropertyDisplayType::Float;
+        if (property_label_name == "vec2")       return MaterialPropertyDisplayType::Vec2;
+        if (property_label_name == "vec3")       return MaterialPropertyDisplayType::Vec3;
+        if (property_label_name == "vec4")       return MaterialPropertyDisplayType::Vec4;
+        if (property_label_name == "mat2")       return MaterialPropertyDisplayType::Mat2;
+        if (property_label_name == "mat3")       return MaterialPropertyDisplayType::Mat3;
+        if (property_label_name == "mat4")       return MaterialPropertyDisplayType::Mat4;
+        if (property_label_name == "transform3") return MaterialPropertyDisplayType::Transform3;
+        if (property_label_name == "tranform4")  return MaterialPropertyDisplayType::Tranform4;
+        if (property_label_name == "color3")     return MaterialPropertyDisplayType::Color3;
+        if (property_label_name == "color4")     return MaterialPropertyDisplayType::Color4;
+        if (property_label_name == "channels")   return MaterialPropertyDisplayType::Channels;
+        if (property_label_name == "texture")    return MaterialPropertyDisplayType::Texture;
+        if (property_label_name == "cubemap")    return MaterialPropertyDisplayType::Cubemap;
+
+        return MaterialPropertyDisplayType::Default;
+    }
 
 /*
  * Material class that sets parameters to be sent to a specific shader used by a renderable component.
@@ -71,6 +146,8 @@ struct MaterialProperty
 class Material : public Asset
 {
     ShaderRef m_shader;
+
+    bool m_is_default = true;
 
     // Single value-type uniforms
     std::unordered_map<std::string, bool> m_uniform_flags;
@@ -107,6 +184,8 @@ public:
 
     std::unordered_map<aiTextureType, std::string> m_texture_names;
 
+    bool is_default() const { return m_is_default; }
+
     // Setters
     void set_bool(const std::string& key_name, const bool value) { m_uniform_flags[key_name] = value; }
     void set_uint(const std::string& key_name, const unsigned int value) { m_uint_uniforms[key_name] = value; }
@@ -142,5 +221,5 @@ public:
     glm::mat4 get_mat4(const std::string& key_name) { return m_mat4_uniforms[key_name]; }
 
     const std::vector<MaterialProperty>& get_properties() const { return m_properties; }
-    void add_property(std::string name, MaterialPropertyType type, aiTextureType slot = aiTextureType_NONE);
+    //void add_property(std::string name, MaterialPropertyType type, aiTextureType slot = aiTextureType_NONE);
 };

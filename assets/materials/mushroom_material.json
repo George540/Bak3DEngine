@@ -1,14 +1,15 @@
 {
   "shader": "gbuffer",
+  "is_default": false,
   "uniforms": {
-    "material.use_diffuse_texture": { "type": "bool",  "value": true },
-    "material.use_specular_texture": { "type": "bool",  "value": false },
-    "material.use_normal_texture": { "type": "bool",  "value": false },
-    "material.use_gamma_correction": { "type": "bool",  "value": false },
-    "material.diffuse_texture": { "type": "sampler2D",  "value": "mushroom_diffuse.jpg" },
-    "material.gamma": { "type": "float",  "value": 2.2 },
-    "material.surface_parameters": { "type": "vec4",  "value": [1.0, 0.5, 0.5, 1.0] },
-    "model": { "type": "mat4",  "value": [
+    "material.use_diffuse_texture": { "type": "bool", "classification": "bool", "is_hidden": false, "value": true },
+    "material.use_specular_texture": { "type": "bool", "classification": "bool", "is_hidden": false, "value": false },
+    "material.use_normal_texture": { "type": "bool", "classification": "bool", "is_hidden": false, "value": false },
+    "material.use_gamma_correction": { "type": "bool", "classification": "bool", "is_hidden": false, "value": false },
+    "material.diffuse_texture": { "type": "sampler2D", "classification": "texture", "is_hidden": false, "value": "mushroom_diffuse.jpg" },
+    "material.gamma": { "type": "float", "classification": "float", "is_hidden": false, "value": 2.2 },
+    "material.surface_parameters": { "type": "vec4", "classification": "channels", "channel_labels": ["Ambient", "Diffuse", "Specular", "Shininess"], "is_hidden": false, "value": [1.0, 0.5, 0.5, 1.0] },
+    "model": { "type": "mat4", "classification": "mat4", "is_hidden": true, "value": [
       1,0,0,0,
       0,1,0,0,
       0,0,1,0,

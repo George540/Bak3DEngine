@@ -86,6 +86,22 @@ public:
         return {};
     }
 
+    bool rename(const std::string& old_name, const std::string& new_name)
+    {
+        if (old_name == new_name || m_map.contains(new_name))
+        {
+            return false;
+        }
+        auto node = m_map.extract(old_name); // re-keys without copying or invalidating SharedAssetRef holders
+        if (node.empty())
+        {
+            return false;
+        }
+        node.key() = new_name;
+        m_map.insert(std::move(node));
+        return true;
+    }
+
     bool contains(const std::string& name) const
     {
         return m_map.contains(name);

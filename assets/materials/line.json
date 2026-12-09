@@ -1,7 +1,8 @@
 {
   "shader": "line",
+  "is_default": true,
   "uniforms": {
-    "model": { "type": "mat4",  "value": [
+    "model": { "type": "mat4", "classification": "mat4", "is_hidden": true, "value": [
       1,0,0,0,
       0,1,0,0,
       0,0,1,0,
