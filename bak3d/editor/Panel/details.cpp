@@ -70,18 +70,26 @@ namespace
     template<typename T>
     bool draw_property_button_selection_item(string* selected_name, const char* label, const char* tooltip_desc,
                                              const ResourceMap<T>& resource_map, const char* popup_title,
-                                             const function<bool(const Asset*)>& filter = nullptr)
+                                             const function<bool(const Asset*)>& filter = nullptr,
+                                             const bool allow_none = false)
     {
         const string popup_id = string("##picker_") + label;
         const string before_pick = *selected_name;
 
-        ImTextureID preview_id = 0;
-        if (!selected_name->empty() && resource_map.contains(*selected_name))
+        const bool has_selection = !selected_name->empty() && resource_map.contains(*selected_name);
+
+        bool open_requested;
+        if (has_selection)
         {
-            preview_id = ImGuiB3D::GetAssetPreviewTextureId(resource_map.get(*selected_name).ref()->asset);
+            const ImTextureID preview_id = ImGuiB3D::GetAssetPreviewTextureId(resource_map.get(*selected_name).ref()->asset);
+            open_requested = ImGuiB3D::PropertyImageButton(label, tooltip_desc, preview_id, IMAGE_BUTTON_PROPERTY_SIZE, ImVec2(0, 1), ImVec2(1, 0));
+        }
+        else
+        {
+            open_requested = ImGuiB3D::PropertyButton(label, "None", tooltip_desc, IMAGE_BUTTON_PROPERTY_SIZE);
         }
 
-        if (ImGuiB3D::PropertyImageButton(label, tooltip_desc, preview_id, IMAGE_BUTTON_PROPERTY_SIZE, ImVec2(0,1), ImVec2(1,0)))
+        if (open_requested)
         {
             const ImVec2 mouse_pos = ImGui::GetMousePos();
             const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -104,11 +112,11 @@ namespace
             ImGui::OpenPopup(popup_id.c_str());
         }
 
-        ImGuiB3D::AssetPickerPopup(popup_id.c_str(), popup_title, resource_map, selected_name, filter);
+        ImGuiB3D::AssetPickerPopup(popup_id.c_str(), popup_title, resource_map, selected_name, filter, 50.0f, allow_none);
 
         ImGui::SameLine();
 
-        ImGui::Text("%s", selected_name->c_str());
+        ImGui::Text("%s", selected_name->empty() ? "None" : selected_name->c_str());
 
         return *selected_name != before_pick;
     }
@@ -185,9 +193,16 @@ namespace
             case MaterialPropertyDisplayType::Texture:
             {
                 string texture_name = material.has_texture_of_type(property.texture_slot) ? material.get_texture_by_type(property.texture_slot) : "";
-                if (draw_property_button_selection_item(&texture_name, property_label, nullptr, ResourceManager::Textures, "Texture Selection"))
+                if (draw_property_button_selection_item(&texture_name, property_label, nullptr, ResourceManager::Textures, "Texture Selection", nullptr, true))
                 {
-                    material.set_texture_by_type(property.texture_slot, texture_name);
+                    if (texture_name.empty())
+                    {
+                        material.remove_texture_by_type(property.texture_slot);
+                    }
+                    else
+                    {
+                        material.set_texture_by_type(property.texture_slot, texture_name);
+                    }
                 }
                 break;
             }

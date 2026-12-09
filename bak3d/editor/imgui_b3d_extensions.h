@@ -98,7 +98,8 @@ public:
         const ResourceMap<T>& asset_map,
         std::string*          selected_name,
         const std::function<bool(const Asset*)>& filter = nullptr,
-        const float           tile_size = 50.0f)
+        const float           tile_size = 50.0f,
+        const bool            allow_none = false)
     {
         static std::unordered_map<std::string, std::string> s_search_buffers;
         std::string& search = s_search_buffers[popup_id];
@@ -130,6 +131,16 @@ public:
             const std::string scrollable_region_id = std::string("##ScrollableRegion_") + popup_id;
             if (ImGui::BeginChild(scrollable_region_id.c_str(), availableSpace, ImGuiChildFlags_None, ImGuiWindowFlags_None))
             {
+                if (allow_none)
+                {
+                    if (ImGui::Button("None", ImVec2(tile_size, tile_size)))
+                    {
+                        selected_name->clear();
+                        ImGui::CloseCurrentPopup();
+                    }
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted("None");
+                }
                 for (auto& [name, asset_ref] : asset_map.all())
                 {
                     // Skip if asset is not in the search

@@ -180,30 +180,34 @@ void Material::load_from_file(const string& path)
         else if (type == "sampler2D")
         {
             const string texture_name = val.get<string>();
-            if (TextureRef texture = ResourceManager::get_texture(texture_name))
+            const aiTextureType slot = get_texture_slot_by_name(uniform_name, MaterialPropertyType::Sampler2D);
+
+            if (slot == aiTextureType_DIFFUSE)
             {
-                if (uniform_name == "material.diffuse_texture")
-                {
-                    set_int(uniform_name, 0);
-                    m_texture_names[aiTextureType_DIFFUSE] = texture_name;
-                }
-                else if (uniform_name == "material.specular_texture")
-                {
-                    set_int(uniform_name, 1);
-                    m_texture_names[aiTextureType_SPECULAR] = texture_name;
-                }
-                else if (uniform_name == "material.normal_texture")
-                {
-                    set_int(uniform_name, 2);
-                    m_texture_names[aiTextureType_NORMALS] = texture_name;
-                }
+                set_int(uniform_name, 0);
+            }
+            else if (slot == aiTextureType_SPECULAR)
+            {
+                set_int(uniform_name, 1);
+            }
+            else if (slot == aiTextureType_NORMALS)
+            {
+                set_int(uniform_name, 2);
+            }
+
+            if (!texture_name.empty() && texture_name != "null" && ResourceManager::Textures.contains(texture_name))
+            {
+                m_texture_names[slot] = texture_name;
             }
         }
         else if (type == "samplerCube")
         {
             const string cubemap_name = val.get<string>();
             set_int(uniform_name, 0);
-            m_texture_names[aiTextureType_DIFFUSE] = cubemap_name;
+            if (!cubemap_name.empty() && cubemap_name != "null")
+            {
+                m_texture_names[aiTextureType_DIFFUSE] = cubemap_name;
+            }
         }
         else
         {
@@ -280,10 +284,11 @@ void Material::save_to_file() const
             case MaterialPropertyType::Mat4:  entry = { {"type", "mat4"},  {"value", mat_to_json(m_mat4_uniforms.at(n))} }; break;
             case MaterialPropertyType::Sampler2D:
             case MaterialPropertyType::SamplerCube:
-                if (!m_texture_names.contains(texture_slot)) continue; // no texture assigned
-                entry = { {"type", type == MaterialPropertyType::Sampler2D ? "sampler2D" : "samplerCube"},
-                          {"value", m_texture_names.at(texture_slot)} };
+            {
+                const string texture_value = m_texture_names.contains(texture_slot) ? m_texture_names.at(texture_slot) : string("null");
+                entry = { {"type", type == MaterialPropertyType::Sampler2D ? "sampler2D" : "samplerCube"}, {"value", texture_value} };
                 break;
+            }
         }
         entry["classification"] = display_property_type_to_string(display_type);
         entry["is_hidden"] = is_hidden;
@@ -406,16 +411,26 @@ std::string Material::get_texture_by_type(const aiTextureType& texture_type)
 void Material::set_texture_by_type(const aiTextureType& texture_type, const std::string& texture_name)
 {
     if (texture_name.empty())
+    {
         return;
+    }
     m_texture_names[texture_type] = texture_name;
 
-    // Wire up the sampler slot index so the shader knows which unit to read.
     if (texture_type == aiTextureType_DIFFUSE)
+    {
         set_int("material.diffuse_texture", 0);
+        m_uniform_flags["material.use_diffuse_texture"] = true;
+    }
     else if (texture_type == aiTextureType_SPECULAR)
+    {
         set_int("material.specular_texture", 1);
+        m_uniform_flags["material.use_specular_texture"] = true;
+    }
     else if (texture_type == aiTextureType_NORMALS)
+    {
         set_int("material.normal_texture", 2);
+        m_uniform_flags["material.use_normal_texture"] = true;
+    }
 }
 
 void Material::remove_texture_by_type(const aiTextureType& key_name)
