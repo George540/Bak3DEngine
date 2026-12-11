@@ -27,6 +27,8 @@ THE SOFTWARE.
 #include <map>
 #include <ranges>
 
+#include "Core/renderer_adapter.h"
+
 #include "Asset/model.h"
 #include "Objects/advanced_particle_system.h"
 #include "Objects/camera.h"
@@ -164,7 +166,7 @@ public:
 	void capture_model_preview(const ModelRef& model);
 	void capture_material_preview(const MaterialRef& material);
 	void capture_mesh_preview(const MeshRef& mesh);
-	
+
 	void update(float dt);
 
 	SceneStats& gather_scene_stats();
@@ -179,6 +181,8 @@ private:
 	void register_object(SceneObject* object);
 	void unregister_object(SceneObject* object);
 
+	void gather_rendering_data() const;
+	
 	GLuint render_preview_thumbnail() const;
 	void frame_camera_on_meshes() const;
 	void finish_preview_capture(Asset* asset, SceneObject* preview_object);

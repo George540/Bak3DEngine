@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 #pragma once
 
+#include "renderer_descriptors.h"
+
 #include "Buffers/data_buffer.h"
 #include "Buffers/frame_buffer.h"
 #include "Core/global_settings.h"
@@ -46,6 +48,7 @@ private:
 	static std::unique_ptr<GBufferFrameBuffer> r_gbuffer_fbo;
 	static std::unique_ptr<WBOITFrameBuffer> r_wboit_fbo;
 
+	static std::unique_ptr<UniformBuffer> r_camera_view_ubo;
 	static std::unique_ptr<UniformBuffer> r_debug_view_ubo;
 
 	static std::unique_ptr<FrameBuffer> r_preview_fbo;
@@ -70,6 +73,7 @@ public:
 	static GBufferFrameBuffer* get_gbuffer() { return r_gbuffer_fbo.get(); }
 	static WBOITFrameBuffer* get_wboit_frame_buffer() { return r_wboit_fbo.get(); }
 
+	static void set_render_view(const RenderView& view);
 	static PagesData get_pages_data();
 	static void set_pages_data(const PagesData& pages_data);
 

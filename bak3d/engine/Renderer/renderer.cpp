@@ -54,6 +54,7 @@ unique_ptr<FrameBuffer> Renderer::r_viewport_fbo;
 unique_ptr<FrameBuffer> Renderer::r_game_view_fbo;
 unique_ptr<FrameBuffer> Renderer::r_preview_fbo;
 unique_ptr<FrameBuffer> Renderer::r_dbo;
+unique_ptr<UniformBuffer> Renderer::r_camera_view_ubo;
 unique_ptr<UniformBuffer> Renderer::r_debug_view_ubo;
 unique_ptr<GBufferFrameBuffer> Renderer::r_gbuffer_fbo;
 unique_ptr<WBOITFrameBuffer> Renderer::r_wboit_fbo;
@@ -274,10 +275,30 @@ void Renderer::shutdown()
 	r_dbo.reset();
 	r_viewport_fbo.reset();
 	r_msaa_fbo.reset();
+	r_camera_view_ubo.reset();
 	r_debug_view_ubo.reset();
 	r_gbuffer_fbo.reset();
 	r_wboit_fbo.reset();
 	r_preview_fbo.reset();
+}
+
+void Renderer::set_render_view(const RenderView& view)
+{
+	if (!r_camera_view_ubo)
+	{
+		return;
+	}
+
+	const CameraViewGPUData gpu_data{
+		.projection = view.projection,
+		.view = view.view,
+		.position = glm::vec4(view.position, 1.0f)
+	};
+
+	r_camera_view_ubo->bind();
+	r_camera_view_ubo->bind_buffer_sub_data(&gpu_data, sizeof(gpu_data), 0);
+	r_camera_view_ubo->unbind();
+	r_camera_view_ubo->bind_to_binding_point(CAMERA_UBO_BINDING);
 }
 
 PagesData Renderer::get_pages_data()
@@ -337,6 +358,14 @@ void Renderer::initialize_buffers()
 		GL_NONE,
 		true,
 		"Framebuffer_Preview");
+
+	// Camera View Uniform Buffer
+	r_camera_view_ubo =
+	make_unique<UniformBuffer>(
+		sizeof(CameraViewGPUData),
+		nullptr,
+		0,
+		GL_DYNAMIC_DRAW);
 
 	// Debug View Frame Buffer: translate non-color attachments such as depth and AO into colored attachments)
 	r_dbo = make_unique<FrameBuffer>(

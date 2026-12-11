@@ -71,7 +71,6 @@ struct Frustum
 class Camera : public RenderableObject
 {
 public:
-	static constexpr GLuint CAMERA_UBO_BINDING = 0;
 	static constexpr float DEFAULT_FOV = 30.0f;
 	static constexpr float DEFAULT_NEAR_PLANE = 0.1f;
 	static constexpr float DEFAULT_FAR_PLANE = 100.0f;
@@ -86,13 +85,11 @@ public:
 	void draw() const override;
 	void draw_debug_geometry() const; // frustum, mirrors
 
-	void bind_camera_data() const { if (m_camera_data_ubo) m_camera_data_ubo->bind_to_binding_point(CAMERA_UBO_BINDING); }
-
 	[[nodiscard]] glm::mat4 get_view_matrix() const;
 	[[nodiscard]] glm::mat4 get_projection_matrix() const;
+	[[nodiscard]] glm::mat4 get_projection_matrix(float aspect_ratio) const;
 	[[nodiscard]] glm::mat4 get_view_projection_matrix() const;
 	[[nodiscard]] glm::vec3 get_camera_position() const { return transform.get_local_position(); }
-	[[nodiscard]] UniformBuffer* get_camera_data_buffer() const { return m_camera_data_ubo.get(); }
 	[[nodiscard]] glm::vec3 get_forward_vector() const;
 	[[nodiscard]] glm::vec3 get_right_vector() const;
 	[[nodiscard]] Frustum get_frustum() const { return m_frustum; }
@@ -108,7 +105,6 @@ public:
 
 private:
 	void update_editor_controls(float dt);
-	void upload_camera_data() const;
 
 	double m_cam_speed = 20.0f;
 	float m_fov = DEFAULT_CAMERA_FOV;
@@ -122,5 +118,4 @@ private:
 	int m_camera_id = 0;
 
 	Frustum m_frustum = Frustum();
-	std::unique_ptr<UniformBuffer> m_camera_data_ubo; // @TODO: Make camera UBO work properly between editor and game camera
 };

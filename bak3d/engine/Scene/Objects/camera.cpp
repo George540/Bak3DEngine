@@ -61,10 +61,6 @@ Camera::Camera(glm::vec3 position, bool is_editor_camera)
 
 	m_camera_id = m_camera_num++;
 
-	// @TODO: Replace with struct payload instead of manual size
-	// 2 mat4's * 1 vec4 = 9 vec4's
-	m_camera_data_ubo = make_unique<UniformBuffer>(VEC4_SIZE * 9, nullptr, 0, GL_DYNAMIC_DRAW);
-
 	B3D_LOG_INFO("%s has been set up.", get_object_name().c_str());
 };
 
@@ -81,7 +77,6 @@ void Camera::update(float dt)
 	}
 
 	m_frustum = Frustum(get_view_projection_matrix());
-	upload_camera_data();
 
 	RenderableObject::update(dt);
 }
@@ -201,6 +196,11 @@ glm::mat4 Camera::get_projection_matrix() const
 	return glm::perspective(glm::radians(m_fov), get_aspect_ratio(), m_near_plane, m_far_plane);
 }
 
+glm::mat4 Camera::get_projection_matrix(float aspect_ratio) const
+{
+	return glm::perspective(glm::radians(m_fov), glm::max(aspect_ratio, 0.1f), m_near_plane, m_far_plane);
+}
+
 glm::mat4 Camera::get_view_projection_matrix() const
 {
 	return get_projection_matrix() * get_view_matrix();
@@ -226,22 +226,4 @@ float Camera::get_aspect_ratio() const
 		return static_cast<float>(EventManager::get_viewport_width()) / static_cast<float>(EventManager::get_viewport_height());
 	}
 	return m_aspect_ratio;
-}
-
-void Camera::upload_camera_data() const
-{
-	if (!m_camera_data_ubo)
-	{
-		return;
-	}
-
-	m_camera_data_ubo->bind();
-	m_camera_data_ubo->bind_buffer_sub_data(glm::value_ptr(get_projection_matrix()), MAT4_SIZE, 0);
-	m_camera_data_ubo->bind_buffer_sub_data(glm::value_ptr(get_view_matrix()), MAT4_SIZE, MAT4_SIZE);
-	m_camera_data_ubo->bind_buffer_sub_data(glm::value_ptr(glm::vec4(transform.get_local_position(), 1.0f)), VEC4_SIZE, 2 * MAT4_SIZE);
-	m_camera_data_ubo->unbind();
-	if (m_is_editor_only)
-	{
-		m_camera_data_ubo->bind_to_binding_point(CAMERA_UBO_BINDING);
-	}
 }

@@ -194,6 +194,8 @@ glm::vec3 Scene::process_spawn_position() const
 
 void Scene::update(float dt)
 {
+    gather_rendering_data();
+    
 	for (const auto& type_storage : m_scene_objects_indexed | views::values)
 	{
 		for (const auto& object : type_storage)
@@ -504,7 +506,8 @@ GLuint Scene::render_preview_thumbnail() const
     frame_camera_on_meshes();
     m_current_editor_camera->force_update_self_and_children();
     m_current_editor_camera->update(0.0f); // upload UBO and rebinds binding 0
-    m_current_editor_camera->bind_camera_data();
+    m_current_editor_camera->update(0.0f);
+    Renderer::set_render_view(RendererAdapter::make_render_view(*m_current_editor_camera, PREVIEW_THUMBNAIL_SIZE, PREVIEW_THUMBNAIL_SIZE));
 
     const PreviewShaderOverride shader_override(m_meshes);
     return Renderer::process_asset_captures();
@@ -617,6 +620,11 @@ void Scene::capture_mesh_preview(const MeshRef& mesh)
     }
     SceneObject* instance = instantiate<Mesh>(nullptr, mesh, mesh->get_object_name()); // default material
     finish_preview_capture(mesh.operator->(), instance);
+}
+
+void Scene::gather_rendering_data() const
+{
+    Renderer::set_render_view(RendererAdapter::make_render_view(*m_current_editor_camera, EventManager::get_viewport_width(), EventManager::get_viewport_height()));
 }
 
 void Scene::delete_selected_object()
