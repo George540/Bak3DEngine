@@ -230,7 +230,7 @@ void Viewport::draw_preview_overlay()
     }
 
     const auto* light = dynamic_cast<const Light*>(selected);
-    const int cascade_count = ShadowRenderer::get_light_cascade_count(light);
+    const int cascade_count = ShadowRenderer::get_light_cascade_count(light->get_object_id());
     if (cascade_count == 0)
     {
         return; // non-shadow casters and point lights
@@ -269,7 +269,7 @@ void Viewport::draw_preview_overlay()
             {
                 ImGui::TextUnformatted(ImGuiB3D::TruncateLabel(selected->get_object_name(), tile).c_str());
             }
-            ImGui::Image(ShadowRenderer::get_light_preview_texture(light, cascade), ImVec2(tile, tile), ImVec2(0, 1), ImVec2(1, 0));
+            ImGui::Image(ShadowRenderer::get_light_preview_texture(light->get_object_id(), cascade), ImVec2(tile, tile), ImVec2(0, 1), ImVec2(1, 0));
             ImGui::EndGroup();
         }
     }

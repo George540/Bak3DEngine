@@ -26,7 +26,7 @@ THE SOFTWARE.
 
 #include "renderable_object.h"
 
-enum class LightType : int
+enum class LightType : uint8_t
 {
 	Directional = 0,
 	Point = 1,
@@ -76,11 +76,9 @@ protected:
 
 	bool m_cast_shadows = true;
 
-	size_t m_ssbo_index = 0;
-
 	TextureRef m_sprite_texture;
 public:
-	Light(LightType type = LightType::Point, glm::vec3 position = glm::vec3(0.0f)) ;
+	Light(LightType type = LightType::Point, glm::vec3 position = glm::vec3(0.0f));
 	~Light() override = default;
 
 	void update(float dt) override;
@@ -123,8 +121,6 @@ public:
 	void set_cone_size(float size);
 	float get_effective_radius() const; // culling radius derived from attenuation falloff
 
-	LightGPUData get_light_gpu_data_payload() const;
-	size_t get_ssbo_index() const { return m_ssbo_index; }
 private:
 	void set_texture_by_type(LightType type);
 	void recompute_cone_cutoffs();

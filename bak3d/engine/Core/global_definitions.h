@@ -236,20 +236,6 @@ static constexpr GLsizei UINT_SIZE = sizeof(GLuint);
 static constexpr GLsizei INT_SIZE = sizeof(GLint);
 static constexpr GLsizei MAT4_SIZE = sizeof(glm::mat4);
 
-struct alignas(16) LightGPUData
-{
-    glm::vec4 position;  // xyz = position,  w = inner_cut_off
-    glm::vec4 direction; // xyz = direction, w = outer_cut_off
-    glm::vec4 ambient;   // xyz = ambient,   w = radius
-    glm::vec4 diffuse;   // xyz = diffuse,   w = intensity
-    glm::vec4 specular;  // xyz = specular,  w = PADDING
-    
-    int32_t type;         // 4 bytes
-    int32_t shadow_index; // 4 bytes
-    float padding[2];     // 8 bytes PADDING
-};
-static constexpr GLsizei LIGHT_GPU_DATA_SIZE = sizeof(LightGPUData);
-
 struct Vertex
 {
     // position

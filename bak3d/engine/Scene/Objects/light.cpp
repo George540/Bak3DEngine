@@ -307,19 +307,6 @@ float Light::get_effective_radius() const
 	return (-b_coefficient + glm::sqrt(discriminant)) / (2.0f * q);
 }
 
-LightGPUData Light::get_light_gpu_data_payload() const
-{
-	LightGPUData data {};
-	data.position = glm::vec4(transform.get_global_position(), m_inner_cut_off);
-	data.direction = glm::vec4(m_direction, m_outer_cut_off);
-	data.ambient = glm::vec4(m_ambient, m_attenuation_radius);
-	data.diffuse = glm::vec4(m_diffuse, m_intensity);
-	data.specular = glm::vec4(m_specular, 0.0f);
-	data.type = static_cast<int32_t>(m_type);
-	data.shadow_index = 0; // cast shadows by default
-	return data;
-}
-
 void Light::set_texture_by_type(const LightType type)
 {
 	switch (type)

@@ -59,13 +59,15 @@ unique_ptr<UniformBuffer> Renderer::r_debug_view_ubo;
 unique_ptr<GBufferFrameBuffer> Renderer::r_gbuffer_fbo;
 unique_ptr<WBOITFrameBuffer> Renderer::r_wboit_fbo;
 
+RenderFrame Renderer::r_frame;
+
 #ifdef _DEBUG
 constexpr bool IS_OPENGL_DEBUG_VERBOSE = false;
 #endif
 
 namespace
 {
-	std::vector<LightGPUData> m_scratch_payloads;
+	vector<LightGPUData> m_scratch_payloads;
 
 	PagesData m_pages_data = PagesData();
 
@@ -224,13 +226,13 @@ void Renderer::draw_quad()
 GLuint Renderer::process_asset_captures()
 {
 	Scene* preview_scene = SceneManager::get_asset_preview_scene();
-	if (!preview_scene || !r_preview_fbo || !preview_scene->get_current_editor_camera())
+	if (!preview_scene || !r_preview_fbo)
 	{
 		return 0;
 	}
 
-	const Camera* preview_camera = preview_scene->get_current_editor_camera();
-	LightRenderer::update_and_upload_data(preview_scene->get_all_lights(), *preview_camera, false);
+	set_render_view(r_frame.view);
+	LightRenderer::update_and_upload_data(r_frame.lights, r_frame.view, false);
 
 	r_preview_fbo->bind();
 	glClearColor(0.15f, 0.15f, 0.18f, 1.0f);
@@ -282,6 +284,12 @@ void Renderer::shutdown()
 	r_preview_fbo.reset();
 }
 
+void Renderer::submit_frame(RenderFrame&& frame)
+{
+	r_frame = move(frame);
+	set_render_view(r_frame.view);
+}
+
 void Renderer::set_render_view(const RenderView& view)
 {
 	if (!r_camera_view_ubo)
@@ -289,16 +297,19 @@ void Renderer::set_render_view(const RenderView& view)
 		return;
 	}
 
-	const CameraViewGPUData gpu_data{
-		.projection = view.projection,
-		.view = view.view,
-		.position = glm::vec4(view.position, 1.0f)
-	};
+	const CameraViewGPUData gpu_data{ .projection = view.projection, .view = view.view, .position = glm::vec4(view.position, 1.0f) };
 
 	r_camera_view_ubo->bind();
 	r_camera_view_ubo->bind_buffer_sub_data(&gpu_data, sizeof(gpu_data), 0);
 	r_camera_view_ubo->unbind();
 	r_camera_view_ubo->bind_to_binding_point(CAMERA_UBO_BINDING);
+
+	r_frame.view = view;
+}
+
+void Renderer::set_render_lights(const vector<RenderLight>& lights)
+{
+	r_frame.lights = lights;
 }
 
 PagesData Renderer::get_pages_data()

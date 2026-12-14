@@ -29,11 +29,19 @@ THE SOFTWARE.
 #include "Buffers/data_buffer.h"
 #include "Buffers/frame_buffer.h"
 #include "Core/global_settings.h"
-#include "Scene/Objects/light.h"
 
 struct GLFWwindow;
 
-/*
+/**
+ * Complete Render frame data structure. Kind of like a scene structure.
+ */
+struct RenderFrame
+{
+	RenderView view;
+	std::vector<RenderLight> lights;
+};
+
+/**
  * Static class for managing everything rendering related, whether triggered by code or by the user.
  */
 class Renderer
@@ -52,6 +60,8 @@ private:
 	static std::unique_ptr<UniformBuffer> r_debug_view_ubo;
 
 	static std::unique_ptr<FrameBuffer> r_preview_fbo;
+
+	static RenderFrame r_frame;
 public:
 	static void initialize();
 	static void shutdown();
@@ -65,6 +75,7 @@ public:
 
 	static GLuint process_asset_captures();
 
+	// Buffers
 	static GLFWwindow* get_window() { return r_window; }
 	static MultisampleFrameBuffer* get_msaa_frame_buffer() { return r_msaa_fbo.get(); }
 	static FrameBuffer* get_main_frame_buffer() { return r_viewport_fbo.get(); }
@@ -73,7 +84,13 @@ public:
 	static GBufferFrameBuffer* get_gbuffer() { return r_gbuffer_fbo.get(); }
 	static WBOITFrameBuffer* get_wboit_frame_buffer() { return r_wboit_fbo.get(); }
 
+	// Render Frame
+	static void submit_frame(RenderFrame&& frame);
+	static const RenderFrame& get_render_frame() { return r_frame; }
 	static void set_render_view(const RenderView& view);
+	static void set_render_lights(const std::vector<RenderLight>& lights);
+
+	// Page Data
 	static PagesData get_pages_data();
 	static void set_pages_data(const PagesData& pages_data);
 

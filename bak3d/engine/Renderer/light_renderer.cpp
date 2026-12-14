@@ -8,6 +8,7 @@ using namespace std;
 
 unique_ptr<ShaderStorageBuffer> LightRenderer::m_lights_ssbo;
 vector<LightGPUData> LightRenderer::m_staging_lights;
+vector<RenderLight> LightRenderer::m_visible_lights;
 int LightRenderer::m_visible_light_count = 0;
 
 namespace
@@ -28,42 +29,60 @@ void LightRenderer::shutdown()
     m_staging_lights.clear();
 }
 
-void LightRenderer::update_and_upload_data(const std::vector<Light*>& active_lights, const Camera& camera, bool allow_shadows)
+void LightRenderer::update_and_upload_data(span<const RenderLight> render_lights, const RenderView& view, const bool allow_shadows)
 {
-    const Frustum frustum = camera.get_frustum();
-    const glm::vec3 camera_position = camera.get_camera_position();
-
+    m_visible_light_count = 0;
+    m_visible_lights.clear();
     m_staging_lights.clear();
 
-    // Cull
-    vector<const Light*> visible_lights;
-    visible_lights.reserve(active_lights.size());
-    for (const Light* light : active_lights)
+    const RenderFrustum frustum = view.frustum();
+
+    for (const RenderLight& light : render_lights)
     {
-        if (!light->is_active)
+        if (!light.active)
         {
             continue;
         }
-        if (light->get_type() != LightType::Directional
-            && !BoundingSphere(light->transform.get_global_position(), light->get_effective_radius()).is_on_frustum(frustum, glm::mat4(1.0f)))
+
+        // Directional lights affect the whole scene.
+        // Other light types are culled using their attenuation sphere, matching the old behavior.
+        if (light.type != RenderLightType::Directional)
         {
-            continue;
+            const float radius = glm::max(light.effective_radius, 0.0f);
+            if (!frustum.contains_sphere(light.position, radius))
+            {
+                continue;
+            }
         }
-        visible_lights.push_back(light);
+
+        m_visible_lights.push_back(light);
     }
 
-    // Pick shadow casters among the survivors (skipped for the asset preview scene)
+    // This must run even when the list is empty so previous frame casters
+    // and shadow indices are cleared.
     if (allow_shadows)
     {
-        ShadowRenderer::select_casters(visible_lights, camera);
+        ShadowRenderer::select_casters(m_visible_lights, view);
+    }
+    else
+    {
+        ShadowRenderer::clear_casters();
     }
 
-    // Build payloads, tagging casters with their shadow layer
-    for (const Light* light : visible_lights)
+    m_staging_lights.reserve(m_visible_lights.size());
+
+    for (const RenderLight& light : m_visible_lights)
     {
-        LightGPUData payload = light->get_light_gpu_data_payload();
-        payload.shadow_index = allow_shadows ? ShadowRenderer::get_shadow_index(light) : -1;
-        m_staging_lights.push_back(payload);
+        LightGPUData gpu{};
+        gpu.position = glm::vec4(light.position, light.inner_cutoff_cos);
+        gpu.direction = glm::vec4(light.direction, light.outer_cutoff_cos);
+        gpu.ambient = glm::vec4(light.ambient, light.attenuation_radius);
+        gpu.diffuse = glm::vec4(light.diffuse, light.intensity);
+        gpu.specular = glm::vec4(light.specular, 0.0f);
+        gpu.type = static_cast<int32_t>(light.type);
+        gpu.shadow_index = allow_shadows ? ShadowRenderer::get_shadow_index(light.id) : -1;
+
+        m_staging_lights.push_back(gpu);
     }
 
     m_visible_light_count = static_cast<int>(m_staging_lights.size());
@@ -73,6 +92,7 @@ void LightRenderer::update_and_upload_data(const std::vector<Light*>& active_lig
     }
 
     const auto required_size = static_cast<GLsizeiptr>(m_staging_lights.size()) * LIGHT_GPU_DATA_SIZE;
+
     m_lights_ssbo->bind();
     m_lights_ssbo->bind_buffer_data(m_staging_lights.data(), required_size);
     m_lights_ssbo->bind_to_binding_point(LIGHTS_SSBO_BINDING);

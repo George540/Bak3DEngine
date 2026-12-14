@@ -24,6 +24,10 @@ THE SOFTWARE.
 
 #pragma once
 
+#include <span>
+
+#include "renderer_descriptors.h"
+
 #include "Scene/Objects/camera.h"
 #include "Scene/Objects/light.h"
 
@@ -39,12 +43,13 @@ class LightRenderer
 public:
     static void initialize();
     static void shutdown();
-    static void update_and_upload_data(const std::vector<Light*>& active_lights, const Camera& camera, bool allow_shadows = true);
+    static void update_and_upload_data(std::span<const RenderLight> render_lights, const RenderView& view, bool allow_shadows = true);
 
     static int get_visible_light_count() { return m_visible_light_count; }
 
 private:
     static std::unique_ptr<ShaderStorageBuffer> m_lights_ssbo;
-    static std::vector<LightGPUData> m_staging_lights;
+    static std::vector<LightGPUData> m_staging_lights; // packed GPU upload data to upload to GPU (after culling)
+    static std::vector<RenderLight> m_visible_lights; // culled input for shadow selection
     static int m_visible_light_count;
 };

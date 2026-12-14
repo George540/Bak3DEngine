@@ -88,11 +88,8 @@ void RendererPasses::render_pass_gbuffer()
 void RendererPasses::render_pass_light_culling()
 {
     DebugScopeGroup scope("Light Culling");
-
-    if (const Camera* camera = SceneManager::get_current_scene()->get_current_editor_camera())
-    {
-        LightRenderer::update_and_upload_data(SceneManager::get_current_scene()->get_all_lights(), *camera);
-    }
+    const RenderFrame& render_frame = Renderer::get_render_frame();
+    LightRenderer::update_and_upload_data(render_frame.lights, render_frame.view);
 }
 
 void RendererPasses::render_pass_deferred_lighting()

@@ -205,6 +205,7 @@ void Scene::update(float dt)
 	}
 
     delete_selected_object();
+    gather_rendering_data();
 }
 
 SceneStats& Scene::gather_scene_stats()
@@ -502,12 +503,20 @@ void Scene::unregister_object(SceneObject* object)
 
 GLuint Scene::render_preview_thumbnail() const
 {
-    m_root->force_update_self_and_children(); // preview scene is never ticked
+    // Preview scene is never ticked
+    m_root->force_update_self_and_children();
+    for (Light* light : m_lights)
+    {
+        light->update(0.0f);
+    }
+
     frame_camera_on_meshes();
     m_current_editor_camera->force_update_self_and_children();
     m_current_editor_camera->update(0.0f); // upload UBO and rebinds binding 0
-    m_current_editor_camera->update(0.0f);
-    Renderer::set_render_view(RendererAdapter::make_render_view(*m_current_editor_camera, PREVIEW_THUMBNAIL_SIZE, PREVIEW_THUMBNAIL_SIZE));
+
+    // Gather render data manually for captures since only the camera, the light and the asset are needed for a capture
+    Renderer::set_render_view(RendererAdapter::make_render_view(*m_current_editor_camera, EventManager::get_viewport_width(), EventManager::get_viewport_height()));
+    Renderer::set_render_lights(RendererAdapter::make_render_lights(m_lights));
 
     const PreviewShaderOverride shader_override(m_meshes);
     return Renderer::process_asset_captures();
@@ -625,6 +634,7 @@ void Scene::capture_mesh_preview(const MeshRef& mesh)
 void Scene::gather_rendering_data() const
 {
     Renderer::set_render_view(RendererAdapter::make_render_view(*m_current_editor_camera, EventManager::get_viewport_width(), EventManager::get_viewport_height()));
+    Renderer::set_render_lights(RendererAdapter::make_render_lights(m_lights));
 }
 
 void Scene::delete_selected_object()

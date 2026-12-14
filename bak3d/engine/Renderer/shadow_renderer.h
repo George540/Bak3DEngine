@@ -25,11 +25,13 @@ THE SOFTWARE.
 #pragma once
 
 #include <array>
+#include <memory>
+#include <span>
+#include <unordered_map>
 
+#include "renderer_descriptors.h"
 #include "Buffers/data_buffer.h"
 #include "Buffers/frame_buffer.h"
-#include "Scene/Objects/camera.h"
-#include "Scene/Objects/light.h"
 
 const std::vector<const char*> resolution_labels = { "512", "1024", "2048", "4096" };
 constexpr GLuint resolution_values[] = { 512, 1024, 2048, 4096 };
@@ -112,21 +114,22 @@ public:
     static void shutdown();
     static void render();
 
-    static int get_shadow_index(const Light* light);
+    static int get_shadow_index(uint32_t light_id);
     static GLuint get_shadow_map_texture() { return m_shadow_fbo ? m_shadow_fbo->get_depth_texture() : 0; }
-    static GLuint get_light_preview_texture(const Light* light, int cascade = 0);
-    static int get_light_cascade_count(const Light* light); // 0 = no planar shadow map, point light or non-caster
+    static GLuint get_light_preview_texture(uint32_t light_id, int cascade = 0);
+    static int get_light_cascade_count(uint32_t light_id);
     static ShadowSettings& get_settings() { return m_settings; }
     static void set_settings(const ShadowSettings& s) { m_settings = s; }
 
-    static void select_casters(const std::vector<const Light*>& visible_lights, const Camera& camera);
+    static void select_casters(std::span<const RenderLight> visible_lights, const RenderView& view);
+    static void clear_casters();
 
     static bool is_modified() { return m_settings != ShadowSettings{}; }
     static void reset_settings();
     static void apply_resolution(GLuint resolution);
 
 private:
-    static ShadowGPUData build_shadow_data(const Light& light, const Camera& camera, GLuint first_layer, int cube_layer);
+    static ShadowGPUData build_shadow_data(const RenderLight& light, const RenderView& view, GLuint first_layer, int cube_layer);
     static void ensure_layer_capacity(size_t needed);
     static void ensure_cube_capacity(size_t needed);
     static void render_point_lights();
@@ -135,7 +138,8 @@ private:
     static std::unique_ptr<ShadowMapFrameBuffer> m_shadow_fbo;
     static std::unique_ptr<ShadowCubeMapFrameBuffer> m_point_shadow_fbo;
     static std::unique_ptr<ShaderStorageBuffer> m_shadow_ssbo;
-    static std::vector<const Light*> m_light_casters;
+    static std::vector<RenderLight> m_light_casters;
+    static std::unordered_map<uint32_t, int> m_shadow_index_by_id;
     static std::vector<ShadowGPUData> m_shadow_data;
     static GLuint m_max_layers;
     static ShadowSettings m_settings;
