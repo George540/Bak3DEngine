@@ -98,7 +98,9 @@ bool ImGuiB3D::ColorPicker3(const char* label, glm::vec3* color, const char* too
         ImGui::SameLine();
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, channel_size);
     }
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
     const bool result = ImGui::ColorEdit3(label_str.c_str(), color_channels, !is_property ? ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel : 0);
+    ImGui::PopStyleVar();
     if (is_auto_sized)
     {
         ImGui::PopStyleVar();
@@ -128,7 +130,9 @@ bool ImGuiB3D::ColorPicker4(const char* label, glm::vec4* color, const char* too
         ImGui::SameLine();
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, channel_size);
     }
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 0.0f);
     const bool result = ImGui::ColorEdit4(label_str.c_str(), color_channels, !is_property ? ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_NoLabel : 0);
+    ImGui::PopStyleVar();
     if (is_auto_sized)
     {
         ImGui::PopStyleVar();

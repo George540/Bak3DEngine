@@ -53,6 +53,7 @@ private:
 
     static void set_editor_global_style();
     static void set_obsidian_pulse_style();
+    static void set_dark_pastel_style();
 
     static void update_window();
     static void update_panels(const ImGuiViewport* viewport);

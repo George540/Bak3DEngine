@@ -314,6 +314,148 @@ void Bak3DEditor::set_obsidian_pulse_style()
     style.WindowMenuButtonPosition = ImGuiDir_None; // hides the collapse arrow (panels are NoCollapse)
 }
 
+void Bak3DEditor::set_dark_pastel_style()
+{
+    ImGuiStyle& style = ImGui::GetStyle();
+    ImVec4* colors = style.Colors;
+
+    constexpr auto rgb = [](const float r, const float g, const float b, const float a = 1.0f) { return ImVec4(r, g, b, a); };
+
+    // Elevation
+    const ImVec4 inset       = rgb(0.075f, 0.083f, 0.110f);
+    const ImVec4 base        = rgb(0.098f, 0.108f, 0.140f);
+    const ImVec4 surface     = rgb(0.125f, 0.137f, 0.172f);
+    const ImVec4 raised      = rgb(0.190f, 0.212f, 0.280f);
+    const ImVec4 raised_hov  = rgb(0.240f, 0.270f, 0.355f);
+    const ImVec4 raised_act  = rgb(0.290f, 0.330f, 0.435f);
+    // Accent
+    const ImVec4 accent      = rgb(0.540f, 0.680f, 0.950f);
+    const ImVec4 accent_hov  = rgb(0.640f, 0.760f, 1.000f);
+    const ImVec4 accent_dim  = rgb(0.540f, 0.680f, 0.950f, 0.35f);
+    // Edges
+    const ImVec4 border      = rgb(0.330f, 0.380f, 0.500f, 0.45f);
+    const ImVec4 border_soft = rgb(0.330f, 0.380f, 0.500f, 0.25f);
+
+    // Text
+    colors[ImGuiCol_Text]                  = rgb(0.900f, 0.925f, 0.960f);
+    colors[ImGuiCol_TextDisabled]          = rgb(0.520f, 0.570f, 0.650f);
+    colors[ImGuiCol_TextSelectedBg]        = accent_dim;
+    colors[ImGuiCol_TextLink]              = accent;
+
+    // Surfaces
+    colors[ImGuiCol_WindowBg]              = base;
+    colors[ImGuiCol_ChildBg]               = surface;
+    colors[ImGuiCol_PopupBg]               = rgb(0.085f, 0.094f, 0.125f, 0.97f);
+    colors[ImGuiCol_MenuBarBg]             = surface;
+    colors[ImGuiCol_ModalWindowDimBg]      = rgb(0.03f, 0.04f, 0.06f, 0.60f);
+
+    // Borders
+    colors[ImGuiCol_Border]                = border;
+    colors[ImGuiCol_BorderShadow]          = rgb(0.0f, 0.0f, 0.0f, 0.0f);
+
+    // Inputs
+    colors[ImGuiCol_FrameBg]               = inset;
+    colors[ImGuiCol_FrameBgHovered]        = rgb(0.110f, 0.122f, 0.165f);
+    colors[ImGuiCol_FrameBgActive]         = rgb(0.135f, 0.152f, 0.210f);
+
+    // Buttons
+    colors[ImGuiCol_Button]                = raised;
+    colors[ImGuiCol_ButtonHovered]         = raised_hov;
+    colors[ImGuiCol_ButtonActive]          = raised_act;
+
+    // Headers / selectables / tree nodes
+    colors[ImGuiCol_Header]                = rgb(0.190f, 0.212f, 0.280f, 0.65f);
+    colors[ImGuiCol_HeaderHovered]         = rgb(0.260f, 0.300f, 0.400f, 0.80f);
+    colors[ImGuiCol_HeaderActive]          = rgb(0.300f, 0.350f, 0.470f, 1.00f);
+
+    // Tabs
+    colors[ImGuiCol_Tab]                   = rgb(0.120f, 0.132f, 0.170f);
+    colors[ImGuiCol_TabHovered]            = raised_hov;
+    colors[ImGuiCol_TabSelected]           = rgb(0.185f, 0.205f, 0.270f);
+    colors[ImGuiCol_TabSelectedOverline]   = accent;
+    colors[ImGuiCol_TabDimmed]             = rgb(0.100f, 0.110f, 0.145f);
+    colors[ImGuiCol_TabDimmedSelected]     = rgb(0.150f, 0.166f, 0.220f);
+    colors[ImGuiCol_TabDimmedSelectedOverline] = accent_dim;
+
+    // Title bars
+    colors[ImGuiCol_TitleBg]               = rgb(0.080f, 0.088f, 0.118f);
+    colors[ImGuiCol_TitleBgActive]         = rgb(0.130f, 0.145f, 0.195f);
+    colors[ImGuiCol_TitleBgCollapsed]      = rgb(0.080f, 0.088f, 0.118f, 0.75f);
+
+    // Scrollbars
+    colors[ImGuiCol_ScrollbarBg]           = rgb(0.075f, 0.083f, 0.110f, 0.60f);
+    colors[ImGuiCol_ScrollbarGrab]         = rgb(0.250f, 0.290f, 0.380f);
+    colors[ImGuiCol_ScrollbarGrabHovered]  = rgb(0.330f, 0.380f, 0.490f);
+    colors[ImGuiCol_ScrollbarGrabActive]   = accent;
+
+    // Accent controls
+    colors[ImGuiCol_CheckMark]             = accent_hov;
+    colors[ImGuiCol_SliderGrab]            = accent;
+    colors[ImGuiCol_SliderGrabActive]      = accent_hov;
+
+    // Resize grips & separators
+    colors[ImGuiCol_ResizeGrip]            = rgb(0.330f, 0.380f, 0.500f, 0.20f);
+    colors[ImGuiCol_ResizeGripHovered]     = accent_dim;
+    colors[ImGuiCol_ResizeGripActive]      = accent;
+    colors[ImGuiCol_Separator]             = border_soft;
+    colors[ImGuiCol_SeparatorHovered]      = accent_dim;
+    colors[ImGuiCol_SeparatorActive]       = accent;
+
+    // Tables
+    colors[ImGuiCol_TableHeaderBg]         = rgb(0.140f, 0.155f, 0.205f);
+    colors[ImGuiCol_TableBorderStrong]     = border;
+    colors[ImGuiCol_TableBorderLight]      = border_soft;
+    colors[ImGuiCol_TableRowBg]            = rgb(0.0f, 0.0f, 0.0f, 0.0f);
+    colors[ImGuiCol_TableRowBgAlt]         = rgb(0.5f, 0.6f, 0.9f, 0.035f);
+
+    // Docking & drag/drop & navigation
+    colors[ImGuiCol_DockingPreview]        = accent_dim;
+    colors[ImGuiCol_DockingEmptyBg]        = rgb(0.060f, 0.066f, 0.090f);
+    colors[ImGuiCol_DragDropTarget]        = accent_hov;
+    colors[ImGuiCol_NavCursor]             = accent;
+    colors[ImGuiCol_NavWindowingHighlight] = rgb(1.0f, 1.0f, 1.0f, 0.60f);
+    colors[ImGuiCol_NavWindowingDimBg]     = rgb(0.03f, 0.04f, 0.06f, 0.50f);
+
+    // Plots
+    colors[ImGuiCol_PlotLines]             = accent;
+    colors[ImGuiCol_PlotLinesHovered]      = rgb(1.0f, 0.55f, 0.30f);
+    colors[ImGuiCol_PlotHistogram]         = accent;
+    colors[ImGuiCol_PlotHistogramHovered]  = accent_hov;
+
+    // Geometry
+    style.WindowRounding    = 6.0f;
+    style.ChildRounding     = 5.0f;
+    style.FrameRounding     = 4.0f;
+    style.PopupRounding     = 6.0f;
+    style.ScrollbarRounding = 6.0f;
+    style.GrabRounding      = 3.0f;
+    style.TabRounding       = 5.0f;
+
+    // Borders
+    style.WindowBorderSize  = 1.0f;
+    style.ChildBorderSize   = 1.0f;
+    style.PopupBorderSize   = 1.0f;
+    style.FrameBorderSize   = 1.0f;
+    style.TabBorderSize     = 0.0f;
+    style.TabBarBorderSize  = 1.0f;
+    style.TabBarOverlineSize = 2.0f;
+    style.DockingSeparatorSize = 2.0f;
+    style.SeparatorTextBorderSize = 1.0f;
+    style.SeparatorTextAlign   = ImVec2(0.0f, 0.5f);
+    style.SeparatorTextPadding = ImVec2(20.0f, 4.0f);
+
+    // Spacing
+    style.WindowPadding     = ImVec2(10.0f, 10.0f);
+    style.FramePadding      = ImVec2(8.0f, 4.0f);
+    style.ItemSpacing       = ImVec2(8.0f, 6.0f);
+    style.ItemInnerSpacing  = ImVec2(6.0f, 4.0f);
+    style.CellPadding       = ImVec2(6.0f, 4.0f);
+    style.IndentSpacing     = 20.0f;
+    style.ScrollbarSize     = 12.0f;
+    style.GrabMinSize       = 10.0f;
+    style.WindowMenuButtonPosition = ImGuiDir_None;
+}
+
 void Bak3DEditor::update_window()
 {
     editor_time_elapsed += ImGui::GetIO().DeltaTime;
