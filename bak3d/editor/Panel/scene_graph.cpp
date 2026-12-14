@@ -56,7 +56,7 @@ namespace
             int pushed_colors = 0;
             if (is_grayed_out)
             {
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Text, B3D_COLOR_GRAY);
                 pushed_colors++;
             }
 
@@ -131,7 +131,7 @@ void SceneGraph::draw_scene_graph()
 
 void SceneGraph::draw_add_object_popup()
 {
-    if (ImGuiB3D::ColoredButton("+",  ImVec2(40, 0), ImVec4(0.0f, 1.0f, 0.0f, 1.0f)))
+    if (ImGuiB3D::ColoredButton("+", ImVec2(40, 0), B3D_COLOR_GREEN))
     {
         ImGui::OpenPopup("Add Object Popup");
     }

@@ -32,18 +32,30 @@ THE SOFTWARE.
 #include "Asset/resource_map.h"
 #include "Asset/texture.h"
 
-constexpr static float TOOL_TIP_WIDTH = 500.0f;
-constexpr static float BUTTON_LIGHTEN_BOOST = 0.25f;
-constexpr static float BUTTON_HOVERED_LIGHTEN_BOOST = 0.1f;
-constexpr static float BUTTON_ACTIVE_LIGHTEN_BOOST = 0.2f;
-constexpr static float LABEL_HORIZONTAL_WIDTH_RATIO = 0.5f;
-constexpr static float TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO = 0.2f;
-constexpr static ImVec2 BUTTON_SIZE = ImVec2(60.0f, 20.0f);
+constexpr static float B3D_DEFAULT_TOOL_TIP_WIDTH = 500.0f;
+constexpr static float B3D_DEFAULT_BUTTON_LIGHTEN_BOOST = 0.25f;
+constexpr static float B3D_DEFAULT_LABEL_HORIZONTAL_WIDTH_RATIO = 0.5f;
+constexpr static float B3D_DEFAULT_TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO = 0.2f;
+constexpr static ImVec2 B3D_DEFAULT_BUTTON_SIZE = ImVec2(60.0f, 0.0f);
+
+// Colors
+constexpr static ImVec4 B3D_COLOR_VIOLET = ImVec4(0.520f, 0.340f, 0.800f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_DARK_VIOLET = ImVec4(0.400f, 0.260f, 0.620f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_CYAN = ImVec4(0.200f, 0.700f, 0.850f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_ORANGE = ImVec4(0.920f, 0.520f, 0.160f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_RED = ImVec4(0.820f, 0.200f, 0.200f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_DARK_RED = ImVec4(0.700f, 0.000f, 0.000f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_GREEN = ImVec4(0.240f, 0.720f, 0.360f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_GRAY = ImVec4(0.500f, 0.500f, 0.500f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_DARK_GRAY = ImVec4(0.360f, 0.360f, 0.360f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_OLIVE = ImVec4(0.500f, 0.500f, 0.000f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_YELLOW = ImVec4(1.000f, 1.000f, 0.000f, 1.0f);
+constexpr static ImVec4 B3D_COLOR_WHITE = ImVec4(1.000f, 1.000f, 1.000f, 1.0f);
 
 class ImGuiB3D
 {
 public:
-    static bool ToolTipExtendedText(const char* tooltip_desc, float text_wrap_size = TOOL_TIP_WIDTH);
+    static bool ToolTipExtendedText(const char* tooltip_desc, float text_wrap_size = B3D_DEFAULT_TOOL_TIP_WIDTH);
     static bool PropertyToggle(const char* label, bool* value, const char* tooltip_desc = nullptr);
     static bool PropertyToggle(const char* label, int* value, const char* tooltip_desc = nullptr);
     static bool ColorPicker3(const char* label, glm::vec3* color, const char* tooltip_desc = nullptr, bool is_property = true, ImVec2 channel_size = ImVec2(0.0f, 0.0f));
@@ -52,12 +64,12 @@ public:
     static bool PropertyBeginDropdown(const char* label, const char* preview_value, const char* tooltip_desc);
     static bool PropertyDragInt(const char* label, int* value, int v_speed = 1.0f, int v_min = 0.0f, int v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr);
     static bool PropertyDragFloat(const char* label, float* value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr);
-    static bool PropertyDragFloat3(const char* label, glm::vec3* value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr, const bool is_colored = true, const float label_ratio = LABEL_HORIZONTAL_WIDTH_RATIO);
+    static bool PropertyDragFloat3(const char* label, glm::vec3* value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", const char* tooltip_desc = nullptr, const bool is_colored = true, const float label_ratio = B3D_DEFAULT_LABEL_HORIZONTAL_WIDTH_RATIO);
     static bool PropertySliderFloat(const char* label, float* value, float v_min, float v_max, const char* format, const char* tooltip_desc = nullptr);
     static bool PropertySliderFloat3(const char* label, glm::vec3* value, float v_min, float v_max, const char* format, const char* tooltip_desc = nullptr);
     static bool PropertySliderFloat4(const char* label, glm::vec4* value, float v_min, float v_max, const char* format, const char* tooltip_desc = nullptr);
     static bool PropertySliderInt(const char* label, int* value, int v_min, int v_max, const char* tooltip_desc = nullptr);
-    static bool PropertyButton(const char* property_label, const char* button_label = nullptr, const char* tooltip_desc = nullptr, ImVec2 size = ImVec2(0, 0));
+    static bool PropertyButton(const char* property_label, const char* button_label = nullptr, const char* tooltip_desc = nullptr, ImVec2 size = ImVec2(0, 0), ImVec4 color = B3D_COLOR_VIOLET);
     static bool PropertyImageButton(const char* label, const char* tooltip_desc, ImTextureID texture_id, ImVec2 size, ImVec2 uv0 = ImVec2( 1.0f, 1.0f), ImVec2 uv1 = ImVec2( 0.0f, 0.0f), ImVec4 bg_col = ImVec4(0.0f, 0.0f, 0.0f, 0.0f), ImVec4 tint_col = ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
     static bool PropertyInputField(const char* label, std::string* value, const char* tooltip_desc = nullptr);
 
@@ -67,7 +79,7 @@ public:
     static bool SeparatorWithSpacing(int num_spaces = 1);
     static bool StringContainsIgnoreCase(std::string str, const std::string& sub_str);
     static bool InteractableMultilineText(const std::string& label, const std::string& text, ImVec4 color);
-    static bool ColoredButton(const char* label, ImVec2 size = ImVec2(0, 0), ImVec4 color = ImVec4(1, 1, 1, 1));
+    static bool ColoredButton(const char* label, ImVec2 size = ImVec2(0, 0), ImVec4 color = B3D_COLOR_VIOLET);
 
     static bool MultiSpacing(int num_spaces);
 
@@ -133,7 +145,7 @@ public:
             {
                 if (allow_none)
                 {
-                    if (ImGui::Button("None", ImVec2(tile_size, tile_size)))
+                    if (ColoredButton("None", ImVec2(tile_size, tile_size)))
                     {
                         selected_name->clear();
                         ImGui::CloseCurrentPopup();
@@ -169,7 +181,12 @@ public:
                     }
 
                     const ImVec2 icon_size = ImVec2(tile_size, tile_size);
-                    if (ImGui::ImageButton(name.c_str(), GetAssetPreviewTextureId(asset), icon_size, { 0, 1 }, { 1, 0 }))
+                    ImGui::PushStyleColor(ImGuiCol_Border, B3D_COLOR_VIOLET);
+                    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+                    const bool selected = ImGui::ImageButton(name.c_str(), GetAssetPreviewTextureId(asset), icon_size, { 0, 1 }, { 1, 0 });
+                    ImGui::PopStyleVar();
+                    ImGui::PopStyleColor();
+                    if (selected)
                     {
                         *selected_name = name; // resource map key, not file name
                         ImGui::CloseCurrentPopup();

@@ -101,7 +101,7 @@ namespace
     bool draw_tile_button(const string& id, const ImTextureID texture_id, const string& label)
     {
         const ImVec2 size(tile_width(), tile_height());
-        const bool clicked = ImGui::Button(id.c_str(), size);
+        const bool clicked = ImGuiB3D::ColoredButton(id.c_str(), size);
 
         const ImVec2 rect_min = ImGui::GetItemRectMin();
         ImDrawList* draw_list = ImGui::GetWindowDrawList();
@@ -160,7 +160,7 @@ void AssetPanel::draw_toolbar()
 
     ImGui::SameLine();
 
-    if (ImGui::Button("Clear", ImVec2(50, 20)))
+    if (ImGuiB3D::ColoredButton("Clear"))
     {
         m_search_name_string = "";
     }
@@ -177,7 +177,7 @@ void AssetPanel::draw_toolbar()
 
 void AssetPanel::draw_tile_settings_popup()
 {
-    if (ImGui::Button("Tile Settings"))
+    if (ImGuiB3D::ColoredButton("Tile Settings"))
     {
         ImGui::OpenPopup("Tile Settings Popup");
     }
@@ -192,7 +192,7 @@ void AssetPanel::draw_tile_settings_popup()
         ImGui::SeparatorText("Tile Settings");
 
         ImGui::BeginDisabled(!tile_settings_modified());
-        if (ImGui::Button("Reset to Defaults", ImVec2(-FLT_MIN, 0.0f)))
+        if (ImGuiB3D::ColoredButton("Reset to Defaults", ImVec2(-FLT_MIN, 0.0f)))
         {
             reset_tile_settings();
         }

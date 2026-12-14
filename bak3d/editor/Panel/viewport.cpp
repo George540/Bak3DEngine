@@ -313,7 +313,7 @@ void Viewport::draw_toolbar()
 
 void Viewport::draw_visual_modes_popup()
 {
-    if (ImGui::Button("View Modes"))
+    if (ImGuiB3D::ColoredButton("View Modes"))
     {
         ImGui::OpenPopup("View Modes Popup");
     }
@@ -360,7 +360,7 @@ void Viewport::draw_visual_modes_popup()
                     ImGui::SliderFloat("##Near", &pages_data.depth_settings.r, 0.1f, pages_data.depth_settings.g - 0.01f, "%.1f");
                     if (ImGui::IsItemHovered())
                     {
-                        ImGuiB3D::ToolTipExtendedText("Set the depth testing near distance with black color.\nThis determines how near the pixel is to the viewpoint.", TOOL_TIP_WIDTH);
+                        ImGuiB3D::ToolTipExtendedText("Set the depth testing near distance with black color.\nThis determines how near the pixel is to the viewpoint.", B3D_DEFAULT_TOOL_TIP_WIDTH);
                     }
 
                     // Option 2: Far Distance
@@ -370,7 +370,7 @@ void Viewport::draw_visual_modes_popup()
                     ImGui::SliderFloat("##Far", &pages_data.depth_settings.g, pages_data.depth_settings.r, 10.0f, "%.1f");
                     if (ImGui::IsItemHovered())
                     {
-                        ImGuiB3D::ToolTipExtendedText("Set the depth testing far distance with white color.\nThis determines how far the pixel is to the viewpoint.", TOOL_TIP_WIDTH);
+                        ImGuiB3D::ToolTipExtendedText("Set the depth testing far distance with white color.\nThis determines how far the pixel is to the viewpoint.", B3D_DEFAULT_TOOL_TIP_WIDTH);
                     }
 
                     ImGui::PopItemWidth();
@@ -388,7 +388,7 @@ void Viewport::draw_visual_modes_popup()
                     {
                         pages_data.show_cascades = show_cascades ? 1 : 0;
                     }
-                    ImGuiB3D::ToolTipExtendedText("Tint the shadow mask by cascade: red = near, green = mid, blue = far.", TOOL_TIP_WIDTH);
+                    ImGuiB3D::ToolTipExtendedText("Tint the shadow mask by cascade: red = near, green = mid, blue = far.", B3D_DEFAULT_TOOL_TIP_WIDTH);
                     ImGui::EndDisabled();
                 }
             }
@@ -409,7 +409,7 @@ void Viewport::draw_visual_modes_popup()
 
 void Viewport::draw_editor_overlays_popup()
 {
-    if (ImGui::Button("Editor Overlays"))
+    if (ImGuiB3D::ColoredButton("Editor Overlays"))
     {
         ImGui::OpenPopup("Editor Overlays Popup");
     }
@@ -442,7 +442,7 @@ void Viewport::draw_editor_overlays_popup()
 
                 if (description)
                 {
-                    ImGuiB3D::ToolTipExtendedText(description, TOOL_TIP_WIDTH);
+                    ImGuiB3D::ToolTipExtendedText(description, B3D_DEFAULT_TOOL_TIP_WIDTH);
                 }
 
                 if (clicked)
@@ -464,7 +464,7 @@ void Viewport::draw_editor_overlays_popup()
                     ImGui::SliderFloat("##LightIconSize", &light_icon_size, 0.05f, 0.3f, "%.2f");
                     if (ImGui::IsItemHovered())
                     {
-                        ImGuiB3D::ToolTipExtendedText("Control the size of light icon sprites drawn in the viewport.", TOOL_TIP_WIDTH);
+                        ImGuiB3D::ToolTipExtendedText("Control the size of light icon sprites drawn in the viewport.", B3D_DEFAULT_TOOL_TIP_WIDTH);
                     }
                     ImGui::PopItemWidth();
 
@@ -494,7 +494,7 @@ void Viewport::draw_editor_overlays_popup()
 
 void Viewport::draw_stats_popup()
 {
-    if (ImGui::Button("Scene Stats"))
+    if (ImGuiB3D::ColoredButton("Scene Stats"))
     {
         ImGui::OpenPopup("Scene Stats Popup");
     }
@@ -545,7 +545,7 @@ void Viewport::draw_stats_popup()
 
 void Viewport::draw_gpu_tools_popup()
 {
-    if (ImGui::Button("GPU Debugging"))
+    if (ImGuiB3D::ColoredButton("GPU Debugging"))
     {
         ImGui::OpenPopup("GPU Debugging Popup");
     }
@@ -558,7 +558,7 @@ void Viewport::draw_gpu_tools_popup()
         if (begin_stats_section("Shaders", "ShadersTable"))
         {
             begin_tool_row("Hot Reload", "Hot-Reload shaders after updating shader files after running sync_shaders.py script");
-            if (ImGui::Button("Reload"))
+            if (ImGuiB3D::ColoredButton("Reload"))
             {
                 ResourceManager::reload_shaders();
             }
@@ -574,7 +574,7 @@ void Viewport::draw_gpu_tools_popup()
         if (begin_stats_section("Tools", "GPUToolsTable"))
         {
             begin_tool_row("RenderDoc Capture", "Trigger GPU frame capture if RenderDoc app is available. Make sure it's installed locally first!");
-            if (ImGui::Button("Capture"))
+            if (ImGuiB3D::ColoredButton("Capture", ImVec2(0, 0), B3D_COLOR_CYAN))
             {
                 RenderDocManager::trigger_capture();
             }

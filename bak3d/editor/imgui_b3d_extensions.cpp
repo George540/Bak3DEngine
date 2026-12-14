@@ -40,7 +40,7 @@ constexpr static float VALUE_INNER_PADDING = 5.0f;
 
 namespace
 {
-    float align_to_label_column(const float label_ratio = LABEL_HORIZONTAL_WIDTH_RATIO)
+    float align_to_label_column(const float label_ratio = B3D_DEFAULT_LABEL_HORIZONTAL_WIDTH_RATIO)
     {
         const float total_width = ImGui::GetWindowContentRegionMax().x - ImGui::GetWindowContentRegionMin().x;
         const float label_col = total_width * label_ratio;
@@ -57,7 +57,7 @@ bool ImGuiB3D::PropertyToggle(const char* label, bool* value, const char* toolti
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -69,7 +69,7 @@ bool ImGuiB3D::PropertyToggle(const char* label, int* value, const char* tooltip
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -84,7 +84,7 @@ bool ImGuiB3D::ColorPicker3(const char* label, glm::vec3* color, const char* too
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     if (is_property)
     {
@@ -114,7 +114,7 @@ bool ImGuiB3D::ColorPicker4(const char* label, glm::vec4* color, const char* too
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     if (is_property)
     {
@@ -145,7 +145,7 @@ bool ImGuiB3D::PropertyDropdown(const char* label, const std::vector<const char*
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -157,7 +157,7 @@ bool ImGuiB3D::PropertyBeginDropdown(const char* label, const char* preview_valu
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -170,7 +170,7 @@ bool ImGuiB3D::PropertyDragInt(const char* label, int* value, int v_speed, int v
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -182,7 +182,7 @@ bool ImGuiB3D::PropertyDragFloat(const char* label, float* value, float v_speed,
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -194,7 +194,7 @@ bool ImGuiB3D::PropertyDragFloat3(const char* label, glm::vec3* value, float v_s
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column(label_ratio));
     const auto label_str = "##" + string(label);
@@ -263,7 +263,7 @@ bool ImGuiB3D::PropertySliderFloat(const char* label, float* value, float v_min,
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -276,7 +276,7 @@ bool ImGuiB3D::PropertySliderFloat3(const char* label, glm::vec3* value, float v
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -294,7 +294,7 @@ bool ImGuiB3D::PropertySliderFloat4(const char* label, glm::vec4* value, float v
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -312,26 +312,26 @@ bool ImGuiB3D::PropertySliderInt(const char* label, int* value, int v_min, int v
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
     return ImGui::SliderInt(label_str.c_str(), value, v_min, v_max);
 }
 
-bool ImGuiB3D::PropertyButton(const char* property_label, const char* button_label, const char* tooltip_desc, const ImVec2 size)
+bool ImGuiB3D::PropertyButton(const char* property_label, const char* button_label, const char* tooltip_desc, const ImVec2 size, const ImVec4 color)
 {
     ImGui::TextUnformatted(property_label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     align_to_label_column();
 
     const char* display_text = button_label ? button_label : property_label;
     char display_text_buffer[128];
     auto result = snprintf(display_text_buffer, sizeof(display_text_buffer), "%s##%s", display_text, property_label);
-    return ImGui::Button(display_text_buffer, size);
+    return ImGuiB3D::ColoredButton(display_text_buffer, size, color);
 }
 
 bool ImGuiB3D::PropertyImageButton(const char* label, const char* tooltip_desc, const ImTextureID texture_id, const ImVec2 size,
@@ -340,17 +340,22 @@ bool ImGuiB3D::PropertyImageButton(const char* label, const char* tooltip_desc, 
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     align_to_label_column();
-    const auto label_str = "##" + string(label);
-    return ImGui::ImageButton(
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleColor(ImGuiCol_Border, B3D_COLOR_VIOLET);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+    const bool pressed = ImGui::ImageButton(
             label,
             texture_id,
             size,
             uv0, uv1, // (0,0) and (1,1), flip pairs if needed (most of the time)
-            bg_col,
+            style.Colors[ImGuiCol_WindowBg],
             tint_col);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    return pressed;
 }
 
 bool ImGuiB3D::PropertyInputField(const char* label, std::string* value, const char* tooltip_desc)
@@ -358,7 +363,7 @@ bool ImGuiB3D::PropertyInputField(const char* label, std::string* value, const c
     ImGui::TextUnformatted(label);
     if (tooltip_desc)
     {
-        ToolTipExtendedText(tooltip_desc, TOOL_TIP_WIDTH);
+        ToolTipExtendedText(tooltip_desc, B3D_DEFAULT_TOOL_TIP_WIDTH);
     }
     ImGui::SetNextItemWidth(align_to_label_column());
     const auto label_str = "##" + string(label);
@@ -514,14 +519,18 @@ bool ImGuiB3D::InteractableMultilineText(const std::string& label, const std::st
 
 bool ImGuiB3D::ColoredButton(const char* label, const ImVec2 size, const ImVec4 color)
 {
-    ImGui::PushStyleColor(ImGuiCol_Button, color);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(color.x + BUTTON_HOVERED_LIGHTEN_BOOST, color.y + BUTTON_HOVERED_LIGHTEN_BOOST, color.z + BUTTON_HOVERED_LIGHTEN_BOOST, color.w));
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(color.x + BUTTON_ACTIVE_LIGHTEN_BOOST, color.y + BUTTON_ACTIVE_LIGHTEN_BOOST, color.z + BUTTON_ACTIVE_LIGHTEN_BOOST, color.w));
-    //ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
+    const ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::PushStyleColor(ImGuiCol_Text, color);
+    ImGui::PushStyleColor(ImGuiCol_Border, color);
+    ImGui::PushStyleColor(ImGuiCol_Button, style.Colors[ImGuiCol_WindowBg]);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, style.Colors[ImGuiCol_ButtonHovered]);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, style.Colors[ImGuiCol_ButtonActive]);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
 
     const bool is_pressed = ImGui::Button(label, size);
 
-    ImGui::PopStyleColor(3);
+    ImGui::PopStyleVar();
+    ImGui::PopStyleColor(5);
 
     return is_pressed;
 }

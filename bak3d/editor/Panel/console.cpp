@@ -47,24 +47,58 @@ namespace
         ImVec4 color = base_color;
         if (enabled)
         {
-            color.x = ImMin(color.x + BUTTON_LIGHTEN_BOOST, 1.0f);
-            color.y = ImMin(color.y + BUTTON_LIGHTEN_BOOST, 1.0f);
-            color.z = ImMin(color.z + BUTTON_LIGHTEN_BOOST, 1.0f);
+            color.x = ImMin(color.x + B3D_DEFAULT_BUTTON_LIGHTEN_BOOST, 1.0f);
+            color.y = ImMin(color.y + B3D_DEFAULT_BUTTON_LIGHTEN_BOOST, 1.0f);
+            color.z = ImMin(color.z + B3D_DEFAULT_BUTTON_LIGHTEN_BOOST, 1.0f);
         }
 
-        // Apply colors
-        ImGui::PushStyleColor(ImGuiCol_Button, color);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(color.x + BUTTON_HOVERED_LIGHTEN_BOOST, color.y + BUTTON_HOVERED_LIGHTEN_BOOST, color.z + BUTTON_HOVERED_LIGHTEN_BOOST, color.w));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(color.x + BUTTON_ACTIVE_LIGHTEN_BOOST, color.y + BUTTON_ACTIVE_LIGHTEN_BOOST, color.z + BUTTON_ACTIVE_LIGHTEN_BOOST, color.w));
-
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.0f, 0.0f, 0.0f, 1.0f));
-
-        if (ImGui::Button(label, size))
+        if (ImGuiB3D::ColoredButton(label, size, color))
         {
             log_filter_mask ^= static_cast<int>(log_level);
         }
+    }
 
-        ImGui::PopStyleColor(4);
+    void draw_colored_log_entry(const LogEntry& log_entry)
+    {
+        const string& header = log_entry.header_buffer;
+        const size_t time_tag_separator = header.find("][");
+        const size_t tag_end = time_tag_separator == string::npos ? string::npos : header.find("] ", time_tag_separator + 2);
+        const size_t file_start = tag_end == string::npos ? string::npos : tag_end + 2;
+        const size_t file_line_end = file_start == string::npos ? string::npos : header.rfind(" - ");
+
+        ImVec4 message_color = B3D_COLOR_WHITE;
+        switch (log_entry.log_level)
+        {
+            case LogLevel::Log_Warning:
+                message_color = B3D_COLOR_YELLOW;
+                break;
+            case LogLevel::Log_Error:
+                message_color = B3D_COLOR_RED;
+                break;
+            case LogLevel::Log_Info:
+            case LogLevel::Log_Max:
+            default:
+                break;
+        }
+
+        if (file_start == string::npos || file_line_end == string::npos)
+        {
+            ImGui::TextColored(B3D_COLOR_ORANGE, "%s", header.c_str());
+            ImGui::SameLine(0.0f, 0.0f);
+        }
+        else
+        {
+            ImGui::TextColored(B3D_COLOR_ORANGE, "%.*s", static_cast<int>(file_start), header.c_str());
+            ImGui::SameLine(0.0f, 0.0f);
+            ImGui::TextColored(B3D_COLOR_CYAN, "%.*s", static_cast<int>(file_line_end - file_start), header.c_str() + file_start);
+            ImGui::SameLine(0.0f, 0.0f);
+            ImGui::TextColored(B3D_COLOR_ORANGE, "%s", header.c_str() + file_line_end);
+            ImGui::SameLine(0.0f, 0.0f);
+        }
+
+        ImGui::PushStyleColor(ImGuiCol_Text, message_color);
+        ImGui::TextWrapped("%s", log_entry.log_buffer.c_str());
+        ImGui::PopStyleColor();
     }
 }
 
@@ -98,34 +132,27 @@ void Console::draw_toolbar()
 
     ImGui::SameLine();
 
-    draw_log_filter_button("Info", LogLevel::Log_Info, BUTTON_SIZE, ImVec4(0.5f, 0.5f, 0.5f, 1.0f));
+    draw_log_filter_button("Info", LogLevel::Log_Info, B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_GRAY);
 
     ImGui::SameLine();
 
-    draw_log_filter_button("Warning", LogLevel::Log_Warning, BUTTON_SIZE, ImVec4(0.5f, 0.5f, 0.0f, 1.0f));
+    draw_log_filter_button("Warning", LogLevel::Log_Warning, B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_OLIVE);
 
     ImGui::SameLine();
 
-    draw_log_filter_button("Error", LogLevel::Log_Error, BUTTON_SIZE, ImVec4(0.7f, 0.0f, 0.0f, 1.0f));
+    draw_log_filter_button("Error", LogLevel::Log_Error, B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_DARK_RED);
 
     ImGui::SameLine();
 
     // Log count tracker
     ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 1.0f);
-    const ImVec4 color = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
-    ImGui::PushStyleColor(ImGuiCol_Button, color);
-    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, color);
-    ImGui::PushStyleColor(ImGuiCol_ButtonActive, color);
-
-    ImGui::Button(count_text.c_str(), BUTTON_SIZE);
-
-    ImGui::PopStyleColor(3);
+    ImGuiB3D::ColoredButton(count_text.c_str(), B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_DARK_GRAY);
     ImGui::PopStyleVar();
 
     ImGui::SameLine();
 
     // Clear button
-    if (ImGui::Button("Clear", BUTTON_SIZE))
+    if (ImGuiB3D::ColoredButton("Clear"))
     {
         Logger::clear_log_entries();
     }
@@ -142,7 +169,6 @@ void Console::draw_log_table()
     // Log table entries
     ImGui::BeginTable("##console_text", 1, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersOuter | ImGuiTableFlags_ScrollY);
     {
-        int current_log_index = 0;
         for (const auto& log_entry : Logger::get_log_entries())
         {
             if (search_buffer[0] != '\0' && !ImGuiB3D::StringContainsIgnoreCase(log_entry.full_text, string(search_buffer)))
@@ -159,23 +185,7 @@ void Console::draw_log_table()
             ImGui::TableSetColumnIndex(0);
             ImGui::AlignTextToFramePadding();
 
-            ImVec4 log_color;
-            switch (log_entry.log_level)
-            {
-            case LogLevel::Log_Warning: 
-                log_color = ImVec4(1.0f, 1.0f, 0.0f, 1.0f); 
-                break;
-            case LogLevel::Log_Error: 
-                log_color = ImVec4(1.0f, 0.0f, 0.0f, 1.0f); 
-                break;
-            case LogLevel::Log_Info:
-            case LogLevel::Log_Max:
-            default: 
-                log_color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f); 
-                break;
-            }
-            const string label = to_string(current_log_index++) + log_entry.header_buffer;
-            ImGuiB3D::InteractableMultilineText(label, log_entry.full_text, log_color);
+            draw_colored_log_entry(log_entry);
         }
 
         if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY())

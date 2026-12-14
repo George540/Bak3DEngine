@@ -142,7 +142,7 @@ void Environment::draw_skybox_settings()
             GlobalSettings::set_global_setting<glm::vec3>(GlobalSettingOption::Skybox_Rotation, rotation);
         }
         ImGui::SameLine();
-        if (ImGui::Button("Reset##SkyboxRotation"))
+        if (ImGuiB3D::ColoredButton("Reset##SkyboxRotation"))
         {
             GlobalSettings::set_global_setting<glm::vec3>(GlobalSettingOption::Skybox_Rotation, glm::vec3(0.0f));
         }

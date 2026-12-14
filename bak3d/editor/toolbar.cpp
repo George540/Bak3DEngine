@@ -27,6 +27,8 @@ THE SOFTWARE.
 #include <imgui.h>
 
 #include "editor.h"
+#include "imgui_b3d_extensions.h"
+
 #include "Asset/resource_manager.h"
 
 void Toolbar::draw_toolbar()
@@ -150,21 +152,21 @@ void Toolbar::draw_simulation_buttons()
         ImGui::SetCursorPosX(start_cursor_x);
     }
 
-    if (ImGui::Button("Play"))
+    if (ImGuiB3D::ColoredButton("Play", B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_CYAN))
     {
         /* Start simulation */
     }
 
     ImGui::SameLine();
 
-    if (ImGui::Button("Pause"))
+    if (ImGuiB3D::ColoredButton("Pause", B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_ORANGE))
     {
         /* Pause simulation */
     }
 
     ImGui::SameLine();
 
-    if (ImGui::Button("End"))
+    if (ImGuiB3D::ColoredButton("End", B3D_DEFAULT_BUTTON_SIZE, B3D_COLOR_RED))
     {
         /* End simulation */
     }

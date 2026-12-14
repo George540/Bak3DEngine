@@ -329,36 +329,36 @@ void Details::draw_scene_object_section(SceneObject* selected_object)
     {
         // Position
         glm::vec3 position = selected_object->transform.get_local_position();
-        if (ImGuiB3D::PropertyDragFloat3("Position", &position, 0.1f, 0.0f, 0.0f, "%.3f", "Translate scene object.", true, TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
+        if (ImGuiB3D::PropertyDragFloat3("Position", &position, 0.1f, 0.0f, 0.0f, "%.3f", "Translate scene object.", true, B3D_DEFAULT_TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
         {
             selected_object->transform.set_local_position(position);
         }
         ImGui::SameLine();
-        if (ImGui::Button("Reset##Position"))
+        if (ImGuiB3D::ColoredButton("Reset##Position"))
         {
             selected_object->transform.set_local_position(glm::vec3(0.0f));
         }
 
         // Euler Rotation
         glm::vec3 rotation = selected_object->transform.get_local_euler_rotation();
-        if (ImGuiB3D::PropertyDragFloat3("Rotation", &rotation, 0.1f, 0.0f, 0.0f, "%.3f", "Rotate scene object based on Euler angles.", true, TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
+        if (ImGuiB3D::PropertyDragFloat3("Rotation", &rotation, 0.1f, 0.0f, 0.0f, "%.3f", "Rotate scene object based on Euler angles.", true, B3D_DEFAULT_TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
         {
             selected_object->transform.set_local_euler_rotation(rotation);
         }
         ImGui::SameLine();
-        if (ImGui::Button("Reset##Rotation"))
+        if (ImGuiB3D::ColoredButton("Reset##Rotation"))
         {
             selected_object->transform.set_local_euler_rotation(glm::vec3(0.0f));
         }
 
         // Scale
         glm::vec3 scale = selected_object->transform.get_local_scale();
-        if (ImGuiB3D::PropertyDragFloat3("Scale", &scale, 0.1f, 0.0f, 0.0f, "%.3f", "Scale scene object.", true, TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
+        if (ImGuiB3D::PropertyDragFloat3("Scale", &scale, 0.1f, 0.0f, 0.0f, "%.3f", "Scale scene object.", true, B3D_DEFAULT_TRANSFORM_LABEL_HORIZONTAL_WIDTH_RATIO))
         {
             selected_object->transform.set_local_scale(scale);
         }
         ImGui::SameLine();
-        if (ImGui::Button("Reset##Scale"))
+        if (ImGuiB3D::ColoredButton("Reset##Scale"))
         {
             selected_object->transform.set_local_scale(glm::vec3(1.0f));
         }
@@ -619,14 +619,14 @@ void Details::draw_particle_system_section(ParticleSystem* particle_system)
 
     ImGui::SameLine();
 
-    if (ImGui::Button("+", ImVec2(40, 0)))
+    if (ImGuiB3D::ColoredButton("+", ImVec2(40, 0), B3D_COLOR_GREEN))
     {
         particle_system->add_emitter();
     }
 
     ImGui::SameLine();
 
-    if (ImGui::Button("-", ImVec2(40, 0)))
+    if (ImGuiB3D::ColoredButton("-", ImVec2(40, 0), B3D_COLOR_RED))
     {
         particle_system->remove_last_emitter();
     }
