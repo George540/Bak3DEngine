@@ -113,6 +113,7 @@ void Renderer::initialize()
 
 	glfwSetFramebufferSizeCallback(r_window, on_framebuffer_size_callback);
 
+	// @TODO: Move stb_image to asset module since it's a file loading tool
 	// Tell stb_image.h to flip loaded texture's on the y-axis (before loading model).
 	stbi_set_flip_vertically_on_load(true);
 

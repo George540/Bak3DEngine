@@ -30,7 +30,7 @@ THE SOFTWARE.
 #include "Core/global_definitions.h"
 #include "Core/logger.h"
 
-Axis::Axis(MaterialRef material) :
+Axis::Axis(MaterialAssetRef material) :
 	RenderableObject(material, glm::vec3(0.0f, 0.0f, 0.0f), "Axis")
 {
 	m_is_editor_only = true;

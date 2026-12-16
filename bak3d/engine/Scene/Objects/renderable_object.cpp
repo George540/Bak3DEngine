@@ -36,7 +36,7 @@ THE SOFTWARE.
 
 using namespace std;
 
-RenderableObject::RenderableObject(const MaterialRef& material, const glm::vec3 position, const std::string& name, const bool is_editor_only)
+RenderableObject::RenderableObject(const MaterialAssetRef& material, const glm::vec3 position, const std::string& name, const bool is_editor_only)
 	: SceneObject(position, move(name), is_editor_only)
 {
 	// Make sure that the default material is used as a fallback
@@ -96,7 +96,7 @@ void InstancedRenderableObject::upload_instance_data() const
 	m_is_dirty = false;
 }
 
-InstancedRenderableObject::InstancedRenderableObject(const MaterialRef& material, const glm::vec3 position, const string& name)
+InstancedRenderableObject::InstancedRenderableObject(const MaterialAssetRef& material, const glm::vec3 position, const string& name)
 	: RenderableObject(material, position, name) {}
 
 InstancedRenderableObject::~InstancedRenderableObject()

@@ -45,9 +45,9 @@ namespace
 	constexpr float DIRECTIONAL_DEBUG_LENGTH = 3.0f;
 	constexpr float MAX_CONE_HALF_ANGLE = 89.0f; // tan() explodes at 90
 
-	void draw_composite_debug_light_shape(const MaterialRef& material, const char* mesh_name, const glm::mat4& model)
+	void draw_composite_debug_light_shape(const MaterialAssetRef& material, const char* mesh_name, const glm::mat4& model)
 	{
-		const MeshRef mesh = ResourceManager::get_mesh(mesh_name);
+		const MeshAssetRef mesh = ResourceManager::get_mesh(mesh_name);
 		if (!mesh)
 		{
 			return;
@@ -94,7 +94,7 @@ void Light::draw() const
 
 void Light::draw_debug_geometry() const
 {
-	const MaterialRef material = ResourceManager::get_material("line");
+	const MaterialAssetRef material = ResourceManager::get_material("line");
 	if (!material)
 	{
 		return;

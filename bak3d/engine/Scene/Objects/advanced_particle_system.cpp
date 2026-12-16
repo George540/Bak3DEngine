@@ -83,7 +83,7 @@ void AdvancedParticleSystem::draw() const
         return;
     }
 
-    const ShaderRef particle_shader = (*m_material_slot)->get_shader();
+    const ShaderAssetRef particle_shader = (*m_material_slot)->get_shader();
     if (!particle_shader || !particle_shader->is_shader_compiled())
     {
         return;

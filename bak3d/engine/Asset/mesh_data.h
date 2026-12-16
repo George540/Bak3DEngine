@@ -31,9 +31,9 @@ THE SOFTWARE.
 #include "Scene/bounding_volume.h"
 
 /*
- * Mesh asset that holds rendering data for rendering a mesh in the scene.
- * NOTE: This is not an asset on disk, but a transient read-only version
- *       of a unique part of a model found inside a model asset.
+ * Mesh resource that holds rendering data for rendering a mesh in the scene.
+ * NOTE: This is not an resource on disk, but a transient read-only version
+ *       of a unique part of a model found inside a model resource.
  */
 class PrimitiveData : public Asset
 {

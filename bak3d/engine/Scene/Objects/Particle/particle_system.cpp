@@ -116,7 +116,7 @@ void ParticleSystem::draw() const
 
         it->second.vao->bind();
 
-        const TextureRef& texture = emitter->get_texture();
+        const TextureAssetRef& texture = emitter->get_texture();
         if (texture)
         {
             texture->bind(0);

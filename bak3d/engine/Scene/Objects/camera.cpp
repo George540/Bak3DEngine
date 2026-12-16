@@ -97,8 +97,8 @@ void Camera::draw() const
 
 void Camera::draw_debug_geometry() const
 {
-	const MaterialRef material = ResourceManager::get_material("line");
-	const MeshRef mesh = ResourceManager::get_mesh("FrustumDebug");
+	const MaterialAssetRef material = ResourceManager::get_material("line");
+	const MeshAssetRef mesh = ResourceManager::get_mesh("FrustumDebug");
 	if (!material || !mesh)
 	{
 		return;

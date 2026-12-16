@@ -92,7 +92,7 @@ void PostProcessor::process_frame()
             continue;
         }
 
-        const ShaderRef shader = pass->get_shader();
+        const ShaderAssetRef shader = pass->get_shader();
 
         pong->bind();
         shader->use();

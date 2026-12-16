@@ -32,7 +32,7 @@ THE SOFTWARE.
 class Axis : public RenderableObject
 {
 public:
-	Axis(MaterialRef material);
+	Axis(MaterialAssetRef material);
 	~Axis() override = default;
 
 	void draw() const override;

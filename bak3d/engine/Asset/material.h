@@ -1,4 +1,4 @@
-/* ===========================================================================
+/*/* ===========================================================================
 The MIT License (MIT)
 
 Copyright (c) 2022-2026 George Mavroeidis - GeoGraphics
@@ -20,7 +20,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-=========================================================================== */
+=========================================================================== #1#
 
 #pragma once
 
@@ -37,7 +37,7 @@ THE SOFTWARE.
 
 /*
  * Material Property Types that are found within its shader
- */
+ #1#
 enum class MaterialPropertyType : uint8_t
 {
     Bool,
@@ -78,7 +78,7 @@ enum class MaterialPropertyDisplayType : uint8_t
 
 /*
  * Ordered descriptor of one uniform as declared in the material file. Values live in the typed maps.
- */
+ #1#
 struct MaterialProperty
 {
     std::string name;
@@ -141,11 +141,11 @@ struct MaterialProperty
 
 /*
  * Material class that sets parameters to be sent to a specific shader used by a renderable component.
- * Materials for now are created at runtime and are not a file asset.
- */
+ * Materials for now are created at runtime and are not a file resource.
+ #1#
 class Material : public Asset
 {
-    ShaderRef m_shader;
+    ShaderAssetRef m_shader;
 
     bool m_is_default = true;
 
@@ -169,13 +169,13 @@ class Material : public Asset
 public:
     Material() = default;
     // Materials aren't loaded from disk, so path is just the name
-    explicit Material(const std::string& path, const std::string& file_name, const ShaderRef& shader);
+    explicit Material(const std::string& path, const std::string& file_name, const ShaderAssetRef& shader);
     Material(const Material& other_material);
 
     bool is_loaded() const { return m_shader.is_valid(); }
 
-    void set_shader(const ShaderRef& shader) { m_shader = shader; }
-    ShaderRef get_shader() const { return m_shader; }
+    void set_shader(const ShaderAssetRef& shader) { m_shader = shader; }
+    ShaderAssetRef get_shader() const { return m_shader; }
 
     void load_from_file(const std::string& path);
     void save_to_file() const;
@@ -222,4 +222,4 @@ public:
 
     const std::vector<MaterialProperty>& get_properties() const { return m_properties; }
     //void add_property(std::string name, MaterialPropertyType type, aiTextureType slot = aiTextureType_NONE);
-};
+};*/

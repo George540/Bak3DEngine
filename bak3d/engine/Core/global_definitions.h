@@ -26,15 +26,11 @@ THE SOFTWARE.
 
 #include <array>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 #include <variant>
 #include <assimp/mesh.h>
 
 #include <glad/glad.h>
-#include <glm/glm.hpp>
-
-#include "Asset/asset_definitions.h"
 
 /*
  * ============================ ENGINE DEFINITIONS ==========================
@@ -224,7 +220,6 @@ enum class SceneObjectType : uint32_t
  * ==========================================================================
  */
 static constexpr GLuint WORK_GROUP_LOCAL_SIZE = 64;
-static constexpr auto MAX_BONE_INFLUENCE = 4;
 static constexpr GLint SWIZZLE_MASK[] = { GL_RED, GL_RED, GL_RED, GL_ONE };
 
 static constexpr GLsizei FLOAT_SIZE = sizeof(float);
@@ -235,88 +230,6 @@ static constexpr GLsizei UVEC4_SIZE = sizeof(glm::uvec4);
 static constexpr GLsizei UINT_SIZE = sizeof(GLuint);
 static constexpr GLsizei INT_SIZE = sizeof(GLint);
 static constexpr GLsizei MAT4_SIZE = sizeof(glm::mat4);
-
-struct Vertex
-{
-    // position
-    glm::vec3 position;
-    // normal
-    glm::vec3 normal;
-    // texCoords
-    glm::vec2 tex_coords;
-    // tangent
-    glm::vec3 tangent;
-    // bitangent
-    glm::vec3 bitangent;
-    // color
-    glm::vec3 color;
-    // use diffuse texture or not
-    bool useDiffuseTexture = true;
-    // use specular texture or not
-    bool useSpecularTexture = true;
-    // use normal texture or not
-    bool useNormalsTexture = true;
-    //bone indexes which will influence this vertex
-    int m_BoneIDs[MAX_BONE_INFLUENCE];
-    //weights from each bone
-    float m_Weights[MAX_BONE_INFLUENCE];
-
-    bool operator<(const Vertex& other) const
-    {
-        // This is tedious but necessary for std::set
-        if (position != other.position) return position.x < other.position.x; // Simplified
-        if (normal != other.normal) return normal.x < other.normal.x;
-        if (tex_coords != other.tex_coords) return tex_coords.x < other.tex_coords.x;
-        if (tangent != other.tangent) return tangent.x < other.tangent.x;
-        if (bitangent != other.bitangent) return bitangent.x < bitangent.x;
-        if (color != other.color) return color.x < other.color.x;
-        // No need for the rest
-        return false;
-    }
-
-};
-static constexpr GLsizei VERTEX_SIZE = sizeof(Vertex);
-
-struct Edge
-{
-    GLuint v1_index;
-    GLuint v2_index;
-
-    Edge(unsigned int a, unsigned int b) : v1_index(a), v2_index(b)
-    {
-        if (v1_index > v2_index)
-        {
-            std::swap(v1_index, v2_index); // Ensure consistent ordering
-        }
-    }
-
-    bool operator<(const Edge& other) const
-    {
-        return v1_index < other.v1_index || (v1_index == other.v1_index && v2_index < other.v2_index);
-    }
-};
-static constexpr GLsizei EDGE_SIZE = sizeof(Edge);
-
-struct Face
-{
-    std::vector<GLuint> indices;
-
-    explicit Face(const aiFace& face)
-    {
-        for (unsigned int i = 0; i < face.mNumIndices; ++i)
-        {
-            indices.push_back(face.mIndices[i]);
-        }
-        // Sort to ensure {1, 2, 3} and {3, 1, 2} are treated as the same face
-        std::ranges::sort(indices);
-    }
-
-    bool operator<(const Face& other) const
-    {
-        return indices < other.indices;
-    }
-};
-static constexpr GLsizei FACE_SIZE = sizeof(Face);
 
 enum class PrimitiveMeshType : uint32_t
 {
@@ -343,7 +256,8 @@ inline constexpr std::array PrimitiveMeshInfos =
     PrimitiveMeshInfo {.type = PrimitiveMeshType::Torus, .name = "Torus" }
 };
 
-using ShaderStageMap = std::unordered_map<GLenum, std::string>;
+// @TODO: Move to renderer or resource modules
+/*using ShaderStageMap = std::unordered_map<GLenum, std::string>;
 
 inline const char* get_shader_stage_name_file_extension(GLenum stage)
 {
@@ -357,33 +271,33 @@ inline const char* get_shader_stage_name_file_extension(GLenum stage)
     case GL_TESS_EVALUATION_SHADER: return ".tese";
     default:                        return ".glsl";
     }
-}
+}*/
 
 /*
- * Additional indirection layer for referencing material, mesh and other asset data on different scene objects.
+ * Additional indirection layer for referencing material, mesh and other resource data on different scene objects.
  */
-using MaterialSlot = std::shared_ptr<MaterialRef>;
-using MeshSlot = std::shared_ptr<MeshRef>;
+using MaterialSlot = std::shared_ptr<MaterialAssetRef>;
+using MeshSlot = std::shared_ptr<MeshAssetRef>;
 
 // Helper to create a slot preloaded with an asseted slot
-inline MaterialSlot make_material_slot(MaterialRef mat)
+inline MaterialSlot make_material_slot(MaterialAssetRef mat)
 {
-    return std::make_shared<MaterialRef>(std::move(mat));
+    return std::make_shared<MaterialAssetRef>(std::move(mat));
 }
 
 inline MaterialSlot make_material_slot()
 {
-    return std::make_shared<MaterialRef>(nullptr);
+    return std::make_shared<MaterialAssetRef>(nullptr);
 }
 
-inline MeshSlot make_mesh_slot(MeshRef mesh)
+inline MeshSlot make_mesh_slot(MeshAssetRef mesh)
 {
-    return std::make_shared<MeshRef>(std::move(mesh));
+    return std::make_shared<MeshAssetRef>(std::move(mesh));
 }
 
 inline MeshSlot make_mesh_slot()
 {
-    return std::make_shared<MeshRef>(nullptr);
+    return std::make_shared<MeshAssetRef>(nullptr);
 }
 
 // Unique cube vertices (8 total)

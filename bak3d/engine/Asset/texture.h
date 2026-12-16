@@ -48,7 +48,7 @@ struct CubemapImageData
 };
 
 /*
- * Class that stores texture data in memory loaded from an image asset on disk.
+ * Class that stores texture data in memory loaded from an image resource on disk.
  * Used to bind textures in the GPU when called, integrates with assimp structure as well.
  * @todo: Consider bindless rendering for textures
  */

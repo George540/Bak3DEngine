@@ -27,9 +27,12 @@ THE SOFTWARE.
 #include <chrono>
 #include <cstdio>
 #include <deque>
+#include <functional>
 
-#include "global_definitions.h"
 #include "Asset/file_loader.h"
+
+constexpr static std::string_view B3D_LOG_FILE = "B3D_Logs.log";
+constexpr static int MAX_LOG_ENTRIES = 128; 
 
 namespace log_helper
 {
@@ -61,11 +64,11 @@ inline const char* to_string(LogLevel e)
 {
     switch (e)
     {
-    case LogLevel::Log_Info: return "LOG";
-    case LogLevel::Log_Warning: return "WARNING";
-    case LogLevel::Log_Error: return "ERROR";
-    case LogLevel::Log_Max: return "MAX";
-    default: return "unknown";
+        case LogLevel::Log_Info: return "LOG";
+        case LogLevel::Log_Warning: return "WARNING";
+        case LogLevel::Log_Error: return "ERROR";
+        case LogLevel::Log_Max: return "MAX";
+        default: return "unknown";
     }
 }
 
@@ -75,6 +78,8 @@ struct LogEntry
     LogLevel log_level;
 };
 
+using FileSink = std::function<void(const std::string&)>;
+
 /*
  * Simple Logger class for logging different levels of logging severity (Log, Warning, Error).
  */
@@ -83,6 +88,11 @@ class Logger
 public:
     static void initialize();
     static void shutdown();
+
+    static void set_file_sink(FileSink sink)
+    {
+        s_file_sink = std::move(sink);
+    }
 
     template<typename... Args>
     static void print_log(const char* file, int line, LogLevel level, const char* fmt, Args&&... args)
@@ -116,7 +126,7 @@ public:
         }
         log_entry.full_text = log_entry.header_buffer + log_entry.log_buffer;
 
-        FileLoader::write_save_export_to_log_file_immediate(log_entry.full_text);
+        if (s_file_sink) s_file_sink(log_entry.full_text); 
         if (log_entries.size() >= MAX_LOG_ENTRIES)
         {
             log_entries.pop_front();
@@ -129,6 +139,7 @@ public:
 private:
     static std::string get_elapsed_time_formatted();
 
+    static inline FileSink s_file_sink;
     static std::chrono::steady_clock::time_point start_time;
     static std::deque<LogEntry> log_entries;
 };

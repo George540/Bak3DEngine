@@ -26,7 +26,8 @@ THE SOFTWARE.
 
 #include "editor.h"
 #include "global_settings.h"
-#include "logger.h"
+
+#include "Common/logger.h"
 
 #include "Asset/file_loader.h"
 #include "Asset/resource_manager.h"

@@ -37,12 +37,12 @@ namespace
 {
     bool is_deferred_tagged(const Mesh* mesh)
     {
-        const MaterialRef& material = mesh->get_material();
+        const MaterialAssetRef& material = mesh->get_material();
         if (!material)
         {
             return false;
         }
-        const ShaderRef& shader = material->get_shader();
+        const ShaderAssetRef& shader = material->get_shader();
         return shader && shader->get_object_name() == "gbuffer";
     }
 
@@ -54,7 +54,7 @@ namespace
 
     void update_debug_line_material()
     {
-        const MaterialRef material = ResourceManager::get_material("line");
+        const MaterialAssetRef material = ResourceManager::get_material("line");
         const FrameBuffer* fbo = Renderer::get_main_frame_buffer();
         if (!material || !fbo)
         {
@@ -96,7 +96,7 @@ void RendererPasses::render_pass_deferred_lighting()
 {
     DebugScopeGroup scope("Deferred Lighting Pass");
 
-    const ShaderRef shader = ResourceManager::get_shader("deferred_lit");
+    const ShaderAssetRef shader = ResourceManager::get_shader("deferred_lit");
     if (!shader || !shader->is_shader_compiled())
     {
         return;
@@ -247,7 +247,7 @@ void RendererPasses::render_pass_transparency()
     {
         DebugScopeGroup composite_scope("WBOIT Composite");
 
-        const ShaderRef composite_shader = ResourceManager::get_shader("wboit_composite");
+        const ShaderAssetRef composite_shader = ResourceManager::get_shader("wboit_composite");
         if (!composite_shader || !composite_shader->is_shader_compiled())
         {
             return;
@@ -299,14 +299,14 @@ void RendererPasses::render_pass_skybox()
         return;
     }
 
-    const MaterialRef material = ResourceManager::get_material(info.material_name);
-    const MeshRef cube = ResourceManager::get_mesh("Cube");
+    const MaterialAssetRef material = ResourceManager::get_material(info.material_name);
+    const MeshAssetRef cube = ResourceManager::get_mesh("Cube");
     if (!material || !cube || !material->get_shader() || !material->get_shader()->is_shader_compiled())
     {
         return;
     }
 
-    TextureRef cubemap;
+    TextureAssetRef cubemap;
     switch (static_cast<SkyboxMode>(mode_index))
     {
     case SkyboxMode::Cubemap:
@@ -443,7 +443,7 @@ void RendererPasses::render_pass_debug_view()
 {
     DebugScopeGroup scope("Debug View Pass");
 
-    const ShaderRef debug_view_shader = ResourceManager::get_shader("debug_view");
+    const ShaderAssetRef debug_view_shader = ResourceManager::get_shader("debug_view");
 
     if (!debug_view_shader || !debug_view_shader->is_shader_compiled())
     {

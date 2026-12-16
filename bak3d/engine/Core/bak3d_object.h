@@ -24,14 +24,15 @@ THE SOFTWARE.
 
 #pragma once
 
+#include <atomic>
 #include <chrono>
+#include <cstdint>
 #include <string>
 
-#include <glad/glad.h>
-
 /*
- * Base abstract object class for the entire engine.
- * Contains simple metadata to help identify an instance across the entire project.
+ * Base abstract object class for the entire engine and shared between entities across modules.
+ * Contains simple metadata to help identify an instance across the entire project,
+ * mostly for generating an ID, name and size.
  */
 class Bak3DObject
 {
@@ -45,15 +46,15 @@ public:
 
     const std::string& get_object_name() const { return m_object_name; }
     void set_object_name(const std::string& name) { m_object_name = name; }
+    uint32_t get_object_id() const { return m_object_id; }
+    void set_object_id(const uint32_t id) { m_object_id = id; }
+    uint32_t get_object_size() const { return m_object_size; }
 
-    GLuint get_object_id() const { return m_object_id; }
-    void set_object_id(const GLuint id) { m_object_id = id; }
-
-    GLuint get_object_size() const { return m_object_size; }
 protected:
     std::string m_object_name;
-    GLuint m_object_id = 0;
-    GLuint m_object_size = 0;
+    uint32_t m_object_id = 0;
+    uint32_t m_object_size = 0;
+
 private:
     static uint32_t generate_unique_id()
     {

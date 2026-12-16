@@ -59,7 +59,7 @@ namespace
 ResourceMap<Shader> ResourceManager::Shaders;
 ResourceMap<Texture2D> ResourceManager::Textures;
 ResourceMap<Texture2D> ResourceManager::Cubemaps;
-ResourceMap<Material> ResourceManager::Materials;
+ResourceMap<MaterialAsset> ResourceManager::Materials;
 ResourceMap<Model> ResourceManager::Models;
 ResourceMap<PrimitiveData> ResourceManager::Meshes;
 
@@ -98,7 +98,7 @@ bool ResourceManager::rename_material(const std::string& old_name, const std::st
         return false;
     }
 
-    const MaterialRef material = Materials.get(old_name);
+    const MaterialAssetRef material = Materials.get(old_name);
     if (!material || material->is_default())
     {
         return false;
@@ -334,7 +334,7 @@ void ResourceManager::initialize_predefined_materials()
     for (const auto& [file_name, file_path] : model_files)
     {
         auto name = FileLoader::get_name_from_filename(file_name);
-        add_material(name, new Material(file_path, file_name, nullptr));
+        add_material(name, new MaterialAsset(file_path, file_name, nullptr));
     }
 }
 

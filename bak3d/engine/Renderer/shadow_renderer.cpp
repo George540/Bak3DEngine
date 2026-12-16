@@ -138,7 +138,7 @@ void ShadowRenderer::render()
         return;
     }
 
-    const ShaderRef shader = ResourceManager::get_shader("shadow_depth");
+    const ShaderAssetRef shader = ResourceManager::get_shader("shadow_depth");
 
     // Planar mapping
     glActiveTexture(GL_TEXTURE0 + SHADOW_MAP_TEXTURE_UNIT);
@@ -300,7 +300,7 @@ void ShadowRenderer::select_casters(span<const RenderLight> visible_lights, cons
         return;
     }
 
-    const ShaderRef shader = ResourceManager::get_shader("shadow_depth");
+    const ShaderAssetRef shader = ResourceManager::get_shader("shadow_depth");
     if (!shader || !shader->is_shader_compiled())
     {
         return;
@@ -589,7 +589,7 @@ void ShadowRenderer::ensure_cube_capacity(size_t needed)
 
 void ShadowRenderer::render_point_lights()
 {
-    const ShaderRef shader = ResourceManager::get_shader("shadow_cube");
+    const ShaderAssetRef shader = ResourceManager::get_shader("shadow_cube");
     if (!shader || !shader->is_shader_compiled())
     {
         return;

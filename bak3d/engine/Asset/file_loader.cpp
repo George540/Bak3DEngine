@@ -27,7 +27,7 @@ THE SOFTWARE.
 
 #include "file_loader.h"
 
-#include "Core/logger.h"
+#include "Common/logger.h"
 
 using namespace std;
 
@@ -40,6 +40,7 @@ void FileLoader::initialize()
 {
 	create_file(B3D_LOG_FILE.data());
 	load_file_content(B3D_LOG_FILE.data());
+	Logger::set_file_sink(&FileLoader::write_save_export_to_log_file_immediate);
 }
 
 void FileLoader::shutdown()

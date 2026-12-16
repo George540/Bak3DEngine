@@ -324,7 +324,7 @@ void AssetPanel::draw_folder_tile(AssetTreeNode* folder)
 {
     ImGui::PushID(folder);
 
-    const TextureRef folder_icon = !folder->sub_folders.empty() || !folder->assets.empty() ? ResourceManager::get_texture("folder_icon.png") : ResourceManager::get_texture("folder_icon_empty.png");
+    const TextureAssetRef folder_icon = !folder->sub_folders.empty() || !folder->assets.empty() ? ResourceManager::get_texture("folder_icon.png") : ResourceManager::get_texture("folder_icon_empty.png");
     const ImTextureID texture_id = folder_icon ? folder_icon->get_texture_id() : 0;
 
     if (draw_tile_button("##folder_button", texture_id, folder->name))

@@ -85,12 +85,12 @@ public:
 
     static ImTextureID GetAssetPreviewTextureId(const Asset* asset);
     /*
-     * Generic asset picker popup.
+     * Generic resource picker popup.
      *
      * popup_id       - unique ImGui ID string for this popup (e.g. "##sprite_picker")
      * separator_text - label shown above the search bar
      * asset_map      - any ResourceMap<T>; iterated to build the grid
-     * selected_name  - string address of selected asset name
+     * selected_name  - string address of selected resource name
      * filter         - optional filter algorithm for filtering specific types of assets of the same type (ex: Filtering GridData from a pool of PrimitiveData)
      * tile_size      - icon size in pixels (default 56)
      *
@@ -155,26 +155,26 @@ public:
                 }
                 for (auto& [name, asset_ref] : asset_map.all())
                 {
-                    // Skip if asset is not in the search
+                    // Skip if resource is not in the search
                     if (!search.empty() && !StringContainsIgnoreCase(name, search))
                     {
                         continue;
                     }
 
-                    // Skip if asset is null
+                    // Skip if resource is null
                     const Asset* asset = asset_ref.ref()->asset;
                     if (!asset)
                     {
                         continue;
                     }
 
-                    // Skip if asset is an editor-related texture that is unusable
+                    // Skip if resource is an editor-related texture that is unusable
                     if (const auto* texture = dynamic_cast<const Texture2D*>(asset); texture && texture->is_editor_texture())
                     {
                         continue;
                     }
 
-                    // Skip if asset is not in the filter algorithm
+                    // Skip if resource is not in the filter algorithm
                     if (filter && !filter(asset))
                     {
                         continue;

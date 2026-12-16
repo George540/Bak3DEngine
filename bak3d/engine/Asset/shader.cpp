@@ -82,66 +82,6 @@ namespace
         return success == GL_FALSE;
     }
 
-    string resolve_includes(const string& source, const string& shader_dir)
-    {
-        string result;
-        istringstream stream(source);
-        string line;
-
-        static const regex include_pattern(R"re(^\s*#include\s+"([^"]+)"\s*$)re");
-
-        while (getline(stream, line))
-        {
-            // Strip carriage return for Windows line endings
-            if (!line.empty() && line.back() == '\r')
-            {
-                line.pop_back();
-            }
-
-            if (smatch match; regex_match(line, match, include_pattern))
-            {
-                // Go one directory up from shader_dir
-                auto parent_dir = shader_dir.substr(0, shader_dir.find_last_of("/\\"));
-                string include_path = parent_dir + "/" + match[1].str();
-
-                ifstream include_file(include_path);
-
-                if (!include_file.is_open())
-                {
-                    B3D_LOG_ERROR("Could not open included shader file: %s", include_path.c_str());
-                    result += line + "\n"; // leave line in place so the GLSL error is traceable
-                    continue;
-                }
-
-                stringstream include_stream;
-                include_stream << include_file.rdbuf();
-                result += include_stream.str() + "\n";
-            }
-            else
-            {
-                result += line + "\n";
-            }
-        }
-
-        return result;
-    }
-
-    // Read a single source file, resolve #include directives, return the final string
-    string read_source(const string& path)
-    {
-        const ifstream file(path);
-        if (!file.is_open())
-        {
-            B3D_LOG_ERROR("Shader file not found: %s", path.c_str());
-            return {};
-        }
-        ostringstream stream_buffer;
-        stream_buffer << file.rdbuf();
-        const string shader_dir = filesystem::path(path).parent_path().string();
-
-        return resolve_includes(stream_buffer.str(), shader_dir);
-    }
-
     GLint get_uniform_location_checked(const GLuint program_id, const string& uniform_name, const string& shader_name)
     {
         const GLint location = glGetUniformLocation(program_id, uniform_name.c_str());

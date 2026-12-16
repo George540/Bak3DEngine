@@ -33,7 +33,7 @@ THE SOFTWARE.
 #include "shader.h"
 
 class Shader;
-class Material;
+class MaterialAsset;
 class Model;
 class Texture2D;
 
@@ -48,7 +48,7 @@ public:
     static ResourceMap<Shader> Shaders;
     static ResourceMap<Texture2D> Textures;
     static ResourceMap<Texture2D> Cubemaps;
-    static ResourceMap<Material> Materials;
+    static ResourceMap<MaterialAsset> Materials;
     static ResourceMap<Model> Models;
     static ResourceMap<PrimitiveData> Meshes;
 
@@ -62,16 +62,16 @@ public:
     static void add_shader(const std::string& name, Shader* shader) { Shaders.insert_or_swap(name, shader, [](const Shader* s) { return s != nullptr && s->is_shader_compiled(); }); }
     static void add_texture(const std::string& name, Texture2D* texture) { Textures.insert_or_swap(name, texture, [](const Texture2D* t) { return t != nullptr; }); }
     static void add_cubemap(const std::string& name, Texture2D* texture) { Cubemaps.insert_or_swap(name, texture, [](const Texture2D* t) { return t != nullptr; }); }
-    static void add_material(const std::string& name, Material* material) { Materials.insert_or_swap(name, material, [](const Material* m) { return m != nullptr; }); }
+    static void add_material(const std::string& name, MaterialAsset* material) { Materials.insert_or_swap(name, material, [](const MaterialAsset* m) { return m != nullptr; }); }
     static void add_model(const std::string& name, Model* model) { Models.insert_or_swap(name, model, [](const Model* m) { return m != nullptr; }); }
     static void add_mesh(const std::string& name, PrimitiveData* mesh) { Meshes.insert_or_swap(name, mesh, [](const PrimitiveData* m) { return m != nullptr; }); }
 
-    static ShaderRef get_shader(const std::string& name) { return Shaders.get(name); }
-    static TextureRef get_texture(const std::string& name) { return Textures.get(name); }
-    static TextureRef get_cubemap(const std::string& name) { return Cubemaps.get(name); }
-    static MaterialRef get_material(const std::string& name) { return Materials.get(name); }
-    static ModelRef get_model(const std::string& name) { return Models.get(name); }
-    static MeshRef get_mesh(const std::string& name) { return Meshes.get(name); }
+    static ShaderAssetRef get_shader(const std::string& name) { return Shaders.get(name); }
+    static TextureAssetRef get_texture(const std::string& name) { return Textures.get(name); }
+    static TextureAssetRef get_cubemap(const std::string& name) { return Cubemaps.get(name); }
+    static MaterialAssetRef get_material(const std::string& name) { return Materials.get(name); }
+    static ModelAssetRef get_model(const std::string& name) { return Models.get(name); }
+    static MeshAssetRef get_mesh(const std::string& name) { return Meshes.get(name); }
     
     static void shutdown();
 private:

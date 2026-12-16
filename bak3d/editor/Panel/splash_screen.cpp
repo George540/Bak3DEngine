@@ -111,7 +111,7 @@ void SplashScreen::end_frame()
 
 void SplashScreen::draw_splash_image()
 {
-    const TextureRef texture_ref = ResourceManager::get_texture("splash_screen_image.png");
+    const TextureAssetRef texture_ref = ResourceManager::get_texture("splash_screen_image.png");
     const ImTextureID splash_screen_image_id = texture_ref->get_texture_id();
     const ImVec2 texture_size = ImVec2(texture_ref->get_width(), texture_ref->get_height());
 

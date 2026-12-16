@@ -76,7 +76,7 @@ protected:
 
 	bool m_cast_shadows = true;
 
-	TextureRef m_sprite_texture;
+	TextureAssetRef m_sprite_texture;
 public:
 	Light(LightType type = LightType::Point, glm::vec3 position = glm::vec3(0.0f));
 	~Light() override = default;

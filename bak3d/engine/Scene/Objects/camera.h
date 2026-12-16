@@ -113,7 +113,7 @@ private:
 	float m_far_plane = DEFAULT_FAR_PLANE;
 	float m_aspect_ratio = DEFAULT_ASPECT_RATIO;
 
-	TextureRef m_sprite_texture;
+	TextureAssetRef m_sprite_texture;
 
 	int m_camera_id = 0;
 

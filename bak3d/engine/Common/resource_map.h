@@ -27,12 +27,13 @@ THE SOFTWARE.
 #include <functional>
 #include <unordered_map>
 
-#include "asset.h"
+#include "shared_ref.h"
+
 #include "Core/global_settings.h"
 #include "Core/logger.h"
 
 /*
- * Generic class that stores asset type instances into a map.
+ * Generic class that stores resource type instances into a map.
  * Helps with safely adding, swapping and deleting entries.
  * If one fails, it keeps the older version.
  */
@@ -45,17 +46,15 @@ public:
     {
         if (!is_valid(new_asset) && !GlobalSettings::get_global_setting_value<bool>(GlobalSettingOption::Resources_ForceFail))
         {
-            B3D_LOG_WARNING("Asset '%s' failed validation, keeping old version.",
-                          name.c_str());
+            B3D_LOG_WARNING("Asset '%s' failed validation, keeping old version.", name.c_str());
             delete new_asset;
             return;
         }
 
         if (m_map.contains(name))
         {
-            // Swap inner pointer — all SharedAssetRef holders see the new asset
             m_map[name].ref()->swap(new_asset);
-            B3D_LOG_INFO("Hot-swapped asset: %s", name.c_str());
+            B3D_LOG_INFO("Hot-swapped resource: %s", name.c_str());
         }
         else
         {
@@ -63,7 +62,7 @@ public:
         }
     }
 
-    SharedAssetRef<T> get(const std::string& name) const
+    SharedResourceRef<T> get(const std::string& name) const
     {
         const auto it = m_map.find(name);
         if (it == m_map.end())
@@ -92,7 +91,7 @@ public:
         {
             return false;
         }
-        auto node = m_map.extract(old_name); // re-keys without copying or invalidating SharedAssetRef holders
+        auto node = m_map.extract(old_name); // re-keys without copying or invalidating SharedResourceRef holders
         if (node.empty())
         {
             return false;
@@ -129,7 +128,7 @@ public:
     }
 
     // Iterate over all assets (e.g. for reload_all)
-    const std::unordered_map<std::string, SharedAssetRef<T>>& all() const
+    const std::unordered_map<std::string, SharedResourceRef<T>>& all() const
     {
         return m_map;
     }
@@ -139,5 +138,5 @@ public:
     bool empty() const { return m_map.empty(); }
 
 private:
-    std::unordered_map<std::string, SharedAssetRef<T>> m_map;
+    std::unordered_map<std::string, SharedResourceRef<T>> m_map;
 };

@@ -36,7 +36,7 @@ struct AssetTreeNode
     std::string name;
     std::string full_path;
     std::unordered_map<std::string, std::unique_ptr<AssetTreeNode>> sub_folders;
-    std::vector<std::pair<std::string, Asset*>> assets; // <resource map key, non-owning asset pointer>
+    std::vector<std::pair<std::string, Asset*>> assets; // <resource map key, non-owning resource pointer>
 };
 
 /*

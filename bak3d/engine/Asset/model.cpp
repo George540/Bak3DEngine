@@ -125,7 +125,7 @@ unique_ptr<ModelNode> Model::process_node(aiNode* node, const aiScene* scene)
 	return model_node;
 }
 
-MeshRef Model::process_mesh(aiMesh* mesh, const aiScene* scene, const int mesh_index)
+MeshAssetRef Model::process_mesh(aiMesh* mesh, const aiScene* scene, const int mesh_index)
 {
 	// data to fill
 	vector<Vertex> vertices;

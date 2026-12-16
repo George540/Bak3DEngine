@@ -134,7 +134,7 @@ namespace
         return label;
     }
 
-    void draw_material_property(Material& material, const MaterialProperty& property)
+    void draw_material_property(MaterialAsset& material, const MaterialProperty& property)
     {
         const string label = make_label(property.name);
         const char* property_label = label.c_str();
@@ -551,9 +551,9 @@ void Details::draw_model_section()
     /*ImGui::SetNextItemOpen(true, ImGuiCond_Once);
     if (ImGui::TreeNode("Model Data"))
     {
-        ImGuiB3D::PropertyDropdown("Model", m_model_name_items, &model_selection_index, "Select one of the loaded asset models to render in the scene.");
+        ImGuiB3D::PropertyDropdown("Model", m_model_name_items, &model_selection_index, "Select one of the loaded resource models to render in the scene.");
         const string selected_model_name = m_model_name_items[model_selection_index];
-        Model* selected_model = model_selection_index > 0 ? ResourceManager::get_model(selected_model_name).ref()->asset : nullptr;
+        Model* selected_model = model_selection_index > 0 ? ResourceManager::get_model(selected_model_name).ref()->resource : nullptr;
         //m_current_model = Scene::instance->get_model();
 
         bool is_model_different = selected_model && m_current_model ? selected_model->get_object_name() != m_current_model->get_object_name() : selected_model != m_current_model;
@@ -779,7 +779,7 @@ void Details::draw_particle_emitter_section(ParticleEmitter& emitter)
     }
 }
 
-void Details::draw_material_section(const MaterialRef& material)
+void Details::draw_material_section(const MaterialAssetRef& material)
 {
     if (!material)
     {

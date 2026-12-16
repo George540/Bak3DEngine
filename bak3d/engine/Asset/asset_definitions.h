@@ -24,21 +24,21 @@ THE SOFTWARE.
 
 #pragma once
 
-#include "asset.h"
+#include "Common/shared_ref.h"
 
 /*
- * Global access to asset type related definitions that are used within the assets' scope.
+ * Global access to resource type related definitions that are used within the assets' scope.
  * Helps with avoiding circular dependencies.
  */
 
-class Shader;
-class Texture2D;
-class Material;
-class Model;
-class PrimitiveData;
+class ShaderAsset;
+class TextureAsset;
+class MaterialAsset;
+class ModelAsset;
+class MeshAsset;
 
-typedef SharedAssetRef<Shader> ShaderRef;
-typedef SharedAssetRef<Texture2D> TextureRef;
-typedef SharedAssetRef<Material> MaterialRef;
-typedef SharedAssetRef<Model> ModelRef;
-typedef SharedAssetRef<PrimitiveData> MeshRef;
+typedef SharedResourceRef<ShaderAsset> ShaderAssetRef;
+typedef SharedResourceRef<TextureAsset> TextureAssetRef;
+typedef SharedResourceRef<MaterialAsset> MaterialAssetRef;
+typedef SharedResourceRef<ModelAsset> ModelAssetRef;
+typedef SharedResourceRef<MeshAsset> MeshAssetRef;

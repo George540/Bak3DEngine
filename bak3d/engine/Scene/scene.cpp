@@ -43,10 +43,10 @@ using namespace std;
 
 namespace
 {
-    constexpr float FRAMING_MARGIN = 1.15f; // padding around the asset
+    constexpr float FRAMING_MARGIN = 1.15f; // padding around the resource
     constexpr float HALF_FOV_RADIANS = glm::radians(DEFAULT_CAMERA_FOV * 0.5f);
 
-    bool is_previewable_shader(const ShaderRef& shader)
+    bool is_previewable_shader(const ShaderAssetRef& shader)
     {
         if (!shader.is_valid() || !shader->is_shader_compiled()) return false;
         const string& name = shader->get_object_name();
@@ -56,11 +56,11 @@ namespace
     // Draws deferred (gbuffer) materials through the forward "lit" shader, keeping textures and uniforms
     struct PreviewShaderOverride
     {
-        vector<pair<Material*, ShaderRef>> saved;
+        vector<pair<MaterialAsset*, ShaderAssetRef>> saved;
 
         explicit PreviewShaderOverride(const vector<Mesh*>& meshes)
         {
-            const ShaderRef lit = ResourceManager::get_shader("lit");
+            const ShaderAssetRef lit = ResourceManager::get_shader("lit");
             if (!lit.is_valid() || !lit->is_shader_compiled())
             {
                 return;
@@ -73,14 +73,14 @@ namespace
                     continue;
                 }
 
-                Material* material = mesh->get_material().operator->();
+                MaterialAsset* material = mesh->get_material().operator->();
                 
                 if (ranges::any_of(saved, [material](const auto& e){ return e.first == material; }))
                 {
                     continue;
                 }
 
-                const ShaderRef original = material->get_shader();
+                const ShaderAssetRef original = material->get_shader();
                 if (original.is_valid() && original->get_object_name() == "gbuffer")
                 {
                     saved.emplace_back(material, original);
@@ -119,7 +119,7 @@ Scene::~Scene()
 
 }
 
-ModelNodeObject* Scene::instantiate_model(const ModelRef& model, SceneObject* parent, glm::vec3 position)
+ModelNodeObject* Scene::instantiate_model(const ModelAssetRef& model, SceneObject* parent, glm::vec3 position)
 {
     if (!model || !model->get_root_node())
     {
@@ -130,7 +130,7 @@ ModelNodeObject* Scene::instantiate_model(const ModelRef& model, SceneObject* pa
 
     ModelNodeObject* model_root = instantiate<ModelNodeObject>(parent, position, model->get_object_name());
 
-    for (const MeshRef& mesh_ref : root_node->meshes)
+    for (const MeshAssetRef& mesh_ref : root_node->meshes)
     {
         const Mesh* mesh_object = instantiate<Mesh>(model_root, mesh_ref, mesh_ref->get_object_name());
         mesh_object->set_material(model->get_current_material());
@@ -144,7 +144,7 @@ ModelNodeObject* Scene::instantiate_model(const ModelRef& model, SceneObject* pa
     return model_root;
 }
 
-void Scene::instantiate_model_mesh(const ModelRef& model, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform)
+void Scene::instantiate_model_mesh(const ModelAssetRef& model, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform)
 {
     const glm::mat4 node_transform = accumulated_transform * model_node->local_transform;
 
@@ -155,7 +155,7 @@ void Scene::instantiate_model_mesh(const ModelRef& model, SceneObject* model_roo
         glm::quat rotation;
         glm::decompose(node_transform, scale, rotation, translation, skew, perspective);
 
-        for (const MeshRef& mesh_ref : model_node->meshes)
+        for (const MeshAssetRef& mesh_ref : model_node->meshes)
         {
             Mesh* mesh_object = instantiate<Mesh>(model_root, mesh_ref, mesh_ref->get_object_name());
             mesh_object->set_material(model->get_current_material());
@@ -514,7 +514,7 @@ GLuint Scene::render_preview_thumbnail() const
     m_current_editor_camera->force_update_self_and_children();
     m_current_editor_camera->update(0.0f); // upload UBO and rebinds binding 0
 
-    // Gather render data manually for captures since only the camera, the light and the asset are needed for a capture
+    // Gather render data manually for captures since only the camera, the light and the resource are needed for a capture
     Renderer::set_render_view(RendererAdapter::make_render_view(*m_current_editor_camera, EventManager::get_viewport_width(), EventManager::get_viewport_height()));
     Renderer::set_render_lights(RendererAdapter::make_render_lights(m_lights));
 
@@ -526,8 +526,8 @@ void Scene::frame_camera_on_meshes() const
 {
     glm::vec3 min_p(FLT_MAX), max_p(-FLT_MAX);
 
-    // Use simple AABB measurements from the min/max vertex world positions to frame the asset inside the preview image correctly.
-    // Small or big asset, it will be framed inside the thumbnail correctly.
+    // Use simple AABB measurements from the min/max vertex world positions to frame the resource inside the preview image correctly.
+    // Small or big resource, it will be framed inside the thumbnail correctly.
     for (const Mesh* mesh : m_meshes)
     {
         if (!mesh->has_mesh())
@@ -586,7 +586,7 @@ void Scene::finish_preview_capture(Asset* asset, SceneObject* preview_object)
 
 void Scene::capture_all_asset_previews()
 {
-    // Temporarily set the viewport size to the thumbnail size to prepare the asset scene for capturing asset thumbnails
+    // Temporarily set the viewport size to the thumbnail size to prepare the resource scene for capturing resource thumbnails
     const int original_w = EventManager::get_viewport_width();
     const int original_h = EventManager::get_viewport_height();
     EventManager::set_viewport_width(PREVIEW_THUMBNAIL_SIZE);
@@ -600,7 +600,7 @@ void Scene::capture_all_asset_previews()
     EventManager::set_viewport_height(original_h);
 }
 
-void Scene::capture_model_preview(const ModelRef& model)
+void Scene::capture_model_preview(const ModelAssetRef& model)
 {
     if (!model || !model->get_root_node())
     {
@@ -610,7 +610,7 @@ void Scene::capture_model_preview(const ModelRef& model)
     finish_preview_capture(model.operator->(), instance);
 }
 
-void Scene::capture_material_preview(const MaterialRef& material)
+void Scene::capture_material_preview(const MaterialAssetRef& material)
 {
     if (!material || !is_previewable_shader(material->get_shader()))
     {
@@ -620,7 +620,7 @@ void Scene::capture_material_preview(const MaterialRef& material)
     finish_preview_capture(material.operator->(), instance);
 }
 
-void Scene::capture_mesh_preview(const MeshRef& mesh)
+void Scene::capture_mesh_preview(const MeshAssetRef& mesh)
 {
     // Only Mesh data can be previewed. Skip Grid/Quad layouts
     if (!mesh || !dynamic_cast<MeshData*>(mesh.operator->()))

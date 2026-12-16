@@ -37,12 +37,12 @@ struct ModelNode
 {
 	std::string name;
 	glm::mat4 local_transform{ 1.0f };
-	std::vector<MeshRef> meshes;
+	std::vector<MeshAssetRef> meshes;
 	std::vector<std::unique_ptr<ModelNode>> children;
 };
 
 /*
- * An asset class that stores information about a model loaded from a file using assimp.
+ * An resource class that stores information about a model loaded from a file using assimp.
  * Uses stored mesh and material data to instantiate a set of meshes in the scene.
  */
 class Model : public Asset
@@ -55,7 +55,7 @@ public:
 	const ModelNode* get_root_node() const { return m_root_node.get(); }
 
 	void set_current_material(const std::string& material_name) const;
-	MaterialRef get_current_material() const { return *m_current_material_slot; }
+	MaterialAssetRef get_current_material() const { return *m_current_material_slot; }
 
 	// Model stats
 	std::vector<MeshData*> get_all_mesh_data() const { return m_mesh_data; }
@@ -68,7 +68,7 @@ private:
 	void load_model(std::string const& path);
 	// processes a node in a recursive fashion. Processes each individual mesh located at the node and repeats this process on its children nodes (if any).
 	std::unique_ptr<ModelNode> process_node(aiNode* node, const aiScene* scene);
-	MeshRef process_mesh(aiMesh* mesh, const aiScene* scene, int mesh_index);
+	MeshAssetRef process_mesh(aiMesh* mesh, const aiScene* scene, int mesh_index);
 
 	std::unique_ptr<ModelNode> m_root_node;
 

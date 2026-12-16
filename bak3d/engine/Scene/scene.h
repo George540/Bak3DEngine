@@ -140,7 +140,7 @@ public:
 		}
 	}
 
-	ModelNodeObject* instantiate_model(const ModelRef& model, SceneObject* parent = nullptr, glm::vec3 position = glm::vec3(0.0f));
+	ModelNodeObject* instantiate_model(const ModelAssetRef& model, SceneObject* parent = nullptr, glm::vec3 position = glm::vec3(0.0f));
 
 	SceneObject* get_editor_root() const { return m_editor_root.get(); }
 	SceneObject* get_root() const { return m_root.get(); }
@@ -163,9 +163,9 @@ public:
 	std::vector<AdvancedParticleSystem*>& get_all_advanced_particle_systems() { return m_advanced_particle_systems; }
 
 	void capture_all_asset_previews();
-	void capture_model_preview(const ModelRef& model);
-	void capture_material_preview(const MaterialRef& material);
-	void capture_mesh_preview(const MeshRef& mesh);
+	void capture_model_preview(const ModelAssetRef& model);
+	void capture_material_preview(const MaterialAssetRef& material);
+	void capture_mesh_preview(const MeshAssetRef& mesh);
 
 	void update(float dt);
 
@@ -175,7 +175,7 @@ private:
 	void initialize_default_scene_objects();
 	void initialize_preview_scene_objects();
 
-	void instantiate_model_mesh(const ModelRef& model, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform);
+	void instantiate_model_mesh(const ModelAssetRef& model, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform);
 	
 	std::string get_unique_object_name(const std::string& name) const;
 	void register_object(SceneObject* object);
