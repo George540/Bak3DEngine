@@ -27,9 +27,10 @@ THE SOFTWARE.
 #include <unordered_map>
 
 #include "editor_panel.h"
+
 #include "Asset/asset.h"
-#include "Asset/resource_map.h"
-#include "Asset/texture.h"
+
+#include "Common/resource_map.h"
 
 struct AssetTreeNode
 {

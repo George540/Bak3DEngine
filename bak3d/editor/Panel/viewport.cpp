@@ -1,18 +1,45 @@
-﻿#include "viewport.h"
+﻿/* ===========================================================================
+The MIT License (MIT)
+
+Copyright (c) 2022-2026 George Mavroeidis - GeoGraphics
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+=========================================================================== */
+
+#include "viewport.h"
 
 #include <imgui_internal.h>
 #include <implot.h>
-#include <glm/common.hpp>
 
 #include "imgui_b3d_extensions.h"
-#include "Asset/resource_manager.h"
+
+#include "Asset/asset_uploader.h"
+
 #include "Core/global_settings.h"
+
 #include "Input/event_manager.h"
 #include "Input/renderdoc_manager.h"
+
 #include "Renderer/light_renderer.h"
-#include "Renderer/post_processor.h"
 #include "Renderer/renderer.h"
 #include "Renderer/shadow_renderer.h"
+
 #include "Scene/scene_manager.h"
 
 using namespace std;
@@ -560,7 +587,7 @@ void Viewport::draw_gpu_tools_popup()
             begin_tool_row("Hot Reload", "Hot-Reload shaders after updating shader files after running sync_shaders.py script");
             if (ImGuiB3D::ColoredButton("Reload"))
             {
-                ResourceManager::reload_shaders();
+                AssetUploader::reload_shaders();
             }
 
             bool force_fail = GlobalSettings::get_global_setting_value<bool>(GlobalSettingOption::Resources_ForceFail);

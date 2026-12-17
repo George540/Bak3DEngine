@@ -28,6 +28,7 @@ THE SOFTWARE.
 
 #include "Buffers/data_buffer.h"
 #include "Buffers/frame_buffer.h"
+
 #include "Core/global_settings.h"
 
 struct GLFWwindow;
@@ -70,7 +71,6 @@ public:
 	static void draw_frame();
 	static void end_frame();
 
-	static void initialize_screen_quad();
 	static void draw_quad();
 
 	static GLuint process_asset_captures();

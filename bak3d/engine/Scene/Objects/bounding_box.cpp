@@ -24,15 +24,18 @@ THE SOFTWARE.
 
 #include "bounding_box.h"
 
-#include "Asset/mesh_data.h"
-#include "Asset/resource_manager.h"
 #include "Core/global_definitions.h"
+
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
+
 #include "Scene/scene.h"
 
-BoundingBox::BoundingBox() : RenderableObject(ResourceManager::get_material("grid"), glm::vec3(0.0f), "Bounding Box")
+BoundingBox::BoundingBox() : RenderableObject(RenderResources::get_material("grid"), glm::vec3(0.0f), "Bounding Box")
 {
     m_is_editor_only = true;
     object_type = SceneObjectType::Debug;
+    m_mesh_slot = make_mesh_slot(RenderResources::get_mesh("BoundingBox"));
 }
 
 void BoundingBox::update(float dt)
@@ -42,6 +45,7 @@ void BoundingBox::update(float dt)
 
 void BoundingBox::draw() const
 {
+    // @TODO: Move GPU commands to the render passes instead
     glDepthFunc(GL_ALWAYS);
 
     (*m_material_slot)->set_vec4("color", glm::vec4(1.0f));

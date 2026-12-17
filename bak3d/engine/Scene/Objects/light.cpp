@@ -22,21 +22,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 =========================================================================== */
 
-#include <iostream>
-
 #include "light.h"
 
-#include "Core/global_definitions.h"
-
-#include <GLFW/glfw3.h>
 #include <glm/gtc/epsilon.hpp>
 
-#include "Asset/resource_manager.h"
-#include "Asset/texture.h"
+#include "Common/logger.h"
+#include "Core/global_definitions.h"
 #include "Core/global_settings.h"
-#include "Core/logger.h"
-#include "Input/event_manager.h"
-#include "Renderer/renderer.h"
+
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
+#include "Renderer/Resources/texture.h"
 #include "Scene/scene.h"
 
 namespace
@@ -45,9 +41,9 @@ namespace
 	constexpr float DIRECTIONAL_DEBUG_LENGTH = 3.0f;
 	constexpr float MAX_CONE_HALF_ANGLE = 89.0f; // tan() explodes at 90
 
-	void draw_composite_debug_light_shape(const MaterialAssetRef& material, const char* mesh_name, const glm::mat4& model)
+	void draw_composite_debug_light_shape(const MaterialRef& material, const char* mesh_name, const glm::mat4& model)
 	{
-		const MeshAssetRef mesh = ResourceManager::get_mesh(mesh_name);
+		const MeshRef mesh = RenderResources::get_mesh(mesh_name);
 		if (!mesh)
 		{
 			return;
@@ -59,7 +55,7 @@ namespace
 }
 
 Light::Light(const LightType type, const glm::vec3 position) :
-	RenderableObject(ResourceManager::get_material("light_icon"), position, "Light")
+	RenderableObject(RenderResources::get_material("light_icon"), position, "Light")
 {
 	m_type = type;
 	object_type = SceneObjectType::Light;
@@ -68,7 +64,7 @@ Light::Light(const LightType type, const glm::vec3 position) :
 	update_self_and_children();
 	refresh_direction_from_transform();
 
-	m_mesh_slot = make_mesh_slot(ResourceManager::get_mesh("Quad"));
+	m_mesh_slot = make_mesh_slot(RenderResources::get_mesh("Quad"));
 	set_texture_by_type(m_type);
 
 	B3D_LOG_INFO("Light created.");
@@ -94,7 +90,7 @@ void Light::draw() const
 
 void Light::draw_debug_geometry() const
 {
-	const MaterialAssetRef material = ResourceManager::get_material("line");
+	const MaterialRef material = RenderResources::get_material("line");
 	if (!material)
 	{
 		return;
@@ -311,11 +307,11 @@ void Light::set_texture_by_type(const LightType type)
 {
 	switch (type)
 	{
-		case LightType::Directional: m_sprite_texture = ResourceManager::get_texture("directional_light_icon.png"); break;
-		case LightType::Point: m_sprite_texture = ResourceManager::get_texture("point_light_icon.png"); break;
-		case LightType::Spot: m_sprite_texture = ResourceManager::get_texture("spot_light_icon.png"); break;
-		case LightType::Area: m_sprite_texture = ResourceManager::get_texture("area_light_icon.png"); break;
-		default: m_sprite_texture = ResourceManager::get_texture("point_light_icon.png"); break;
+		case LightType::Directional: m_sprite_texture = RenderResources::get_texture("directional_light_icon.png"); break;
+		case LightType::Point: m_sprite_texture = RenderResources::get_texture("point_light_icon.png"); break;
+		case LightType::Spot: m_sprite_texture = RenderResources::get_texture("spot_light_icon.png"); break;
+		case LightType::Area: m_sprite_texture = RenderResources::get_texture("area_light_icon.png"); break;
+		default: m_sprite_texture = RenderResources::get_texture("point_light_icon.png"); break;
 	}
 }
 

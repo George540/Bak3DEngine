@@ -24,6 +24,10 @@ THE SOFTWARE.
 
 #pragma once
 
+#include "Asset/Assets/material_asset.h"
+#include "Asset/Assets/mesh_asset.h"
+#include "Asset/Assets/shader_asset.h"
+#include "Asset/Assets/texture_asset.h"
 #include "Renderer/renderer_descriptors.h"
 
 #include "Scene/Objects/camera.h"
@@ -36,8 +40,16 @@ THE SOFTWARE.
 class RendererAdapter
 {
 public:
+    // Scene to Renderer
     static RenderView make_render_view(const Camera& camera, std::uint32_t viewport_width, std::uint32_t viewport_height);
     static std::vector<RenderLight> make_render_lights(const std::vector<Light*>& lights);
+
+    // Asset to Renderer (using the asset uploader)
+    static ShaderDescriptor make_shader_descriptor(const ShaderAsset& shader_asset);
+    static TextureDescriptor make_texture_descriptor(const TextureAsset& texture_asset);
+    static CubemapDescriptor make_cubemap_descriptor(const TextureAsset& cubemap_asset);
+    static MaterialDescriptor make_material_descriptor(const MaterialAsset& material_asset);
+    static MeshDescriptor make_mesh_descriptor(const MeshAsset& model_asset);
 private:
     static RenderLight make_render_light(const Light& light);
 };

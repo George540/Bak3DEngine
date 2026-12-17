@@ -29,7 +29,8 @@ THE SOFTWARE.
 #include "editor.h"
 #include "imgui_b3d_extensions.h"
 
-#include "Asset/resource_manager.h"
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/texture.h"
 
 void Toolbar::draw_toolbar()
 {
@@ -60,7 +61,7 @@ void Toolbar::draw_toolbar()
 
 void Toolbar::draw_engine_icon()
 {
-    const ImTextureID engine_icon_id = ResourceManager::get_texture("bak3d_icon.png")->get_texture_id();
+    const ImTextureID engine_icon_id = RenderResources::get_texture("bak3d_icon.png")->get_texture_id();
     ImGui::Image(engine_icon_id, ImVec2(20.0f, 20.0f), ImVec2(0, 1), ImVec2(1, 0));
 
     ImGui::TextUnformatted(ENGINE_VERSION);

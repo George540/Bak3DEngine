@@ -34,10 +34,11 @@ THE SOFTWARE.
 #include <imgui_impl_glfw.h>
 #include <stb_image.h>
 
-#include "imgui.h"
-#include "Core/logger.h"
-
 #include "GLFW/glfw3.h"
+
+#include "imgui.h"
+
+#include "Common/logger.h"
 
 using namespace std;
 

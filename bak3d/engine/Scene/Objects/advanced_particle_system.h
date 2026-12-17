@@ -25,6 +25,7 @@ THE SOFTWARE.
 #pragma once
 
 #include "renderable_object.h"
+
 #include "Renderer/Buffers/command_buffer.h"
 #include "Renderer/Buffers/data_buffer.h"
 
@@ -48,8 +49,8 @@ private:
 
     std::unique_ptr<VertexArray> m_vao;
 
-    ShaderAssetRef m_emit_compute_shader = nullptr;
-    ShaderAssetRef m_simulate_compute_shader = nullptr;
+    ShaderRef m_emit_compute_shader = nullptr;
+    ShaderRef m_simulate_compute_shader = nullptr;
 
     std::unique_ptr<ShaderStorageBuffer> m_positions_ssbo;
 

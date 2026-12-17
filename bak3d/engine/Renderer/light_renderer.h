@@ -27,6 +27,7 @@ THE SOFTWARE.
 #include <span>
 
 #include "renderer_descriptors.h"
+#include "Buffers/data_buffer.h"
 
 #include "Scene/Objects/camera.h"
 #include "Scene/Objects/light.h"

@@ -28,7 +28,6 @@ THE SOFTWARE.
 #include <utility>
 
 #include "Core/global_definitions.h"
-#include "Core/logger.h"
 
 using namespace std;
 

@@ -24,7 +24,8 @@ THE SOFTWARE.
 
 #include "scene_manager.h"
 
-#include "Core/logger.h"
+#include "Common/logger.h"
+
 #include "Input/event_manager.h"
 
 namespace

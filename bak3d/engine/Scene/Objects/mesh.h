@@ -25,6 +25,7 @@ THE SOFTWARE.
 #pragma once
 
 #include "Core/global_definitions.h"
+
 #include "Scene/Objects/renderable_object.h"
 
 /*
@@ -33,8 +34,8 @@ THE SOFTWARE.
 class Mesh : public RenderableObject
 {
 public:
-    Mesh(glm::vec3 position, const std::string& name, const MaterialAssetRef& material, const std::string& mesh_data_name);
-    Mesh(const MeshAssetRef& mesh_ref, const std::string& name);
+    Mesh(glm::vec3 position, const std::string& name, const MaterialRef& material, const std::string& mesh_data_name);
+    Mesh(const MeshRef& mesh_ref, const std::string& name);
     ~Mesh() override = default;
     void update(float dt) override;
     void draw() const override;

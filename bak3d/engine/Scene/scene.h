@@ -29,7 +29,7 @@ THE SOFTWARE.
 
 #include "Core/renderer_adapter.h"
 
-#include "Asset/model.h"
+#include "Asset/Assets/model_asset.h"
 #include "Objects/advanced_particle_system.h"
 #include "Objects/camera.h"
 #include "Objects/light.h"
@@ -164,8 +164,8 @@ public:
 
 	void capture_all_asset_previews();
 	void capture_model_preview(const ModelAssetRef& model);
-	void capture_material_preview(const MaterialAssetRef& material);
-	void capture_mesh_preview(const MeshAssetRef& mesh);
+	void capture_material_preview(const MaterialRef& material);
+	void capture_mesh_preview(const MeshRef& mesh);
 
 	void update(float dt);
 
@@ -175,7 +175,8 @@ private:
 	void initialize_default_scene_objects();
 	void initialize_preview_scene_objects();
 
-	void instantiate_model_mesh(const ModelAssetRef& model, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform);
+	// Recursively instantiate meshes inside model's node tree
+	void instantiate_model_mesh(const MaterialRef& material, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform);
 	
 	std::string get_unique_object_name(const std::string& name) const;
 	void register_object(SceneObject* object);
@@ -185,7 +186,7 @@ private:
 	
 	GLuint render_preview_thumbnail() const;
 	void frame_camera_on_meshes() const;
-	void finish_preview_capture(Asset* asset, SceneObject* preview_object);
+	void finish_preview_capture(uint32_t source_id, SceneObject* preview_object);
 
 	void delete_selected_object();
 	

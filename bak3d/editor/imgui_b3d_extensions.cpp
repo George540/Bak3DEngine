@@ -25,13 +25,15 @@ THE SOFTWARE.
 #include "imgui_b3d_extensions.h"
 
 #include <algorithm>
-#include <imgui.h>
-#include <imgui_internal.h>
 #include <iterator>
 #include <string>
 
-#include "Asset/model.h"
-#include "Asset/texture.h"
+#include <imgui.h>
+#include <imgui_internal.h>
+
+#include "Asset/Assets/model_asset.h"
+
+#include "Renderer/renderer_resources.h"
 
 using namespace std;
 
@@ -401,40 +403,23 @@ void ImGuiB3D::AssetTooltip(const Asset* asset)
         return;
     }
 
-    const auto* texture_asset = dynamic_cast<const Texture2D*>(asset);
-    const GLuint thumbnail_id = asset->get_thumbnail_id();
-    ImTextureID texture_id;
-    if (texture_asset && !texture_asset->is_cubemap())
-    {
-        texture_id = texture_asset->get_texture_id();
-    }
-    else if (thumbnail_id != 0)
-    {
-        texture_id = thumbnail_id;
-    }
-    else
-    {
-        texture_id = asset->get_object_id();
-    }
-
     ImGui::BeginTooltip();
-    ImGui::Image(texture_id, { 128.0f, 128.0f }, { 0, 1 }, { 1, 0 });
+    ImGui::Image(GetAssetPreviewTextureId(asset), { 128.0f, 128.0f }, { 0, 1 }, { 1, 0 });
     ImGui::Separator();
     ImGui::Text("File:       %s", asset->get_file_name().c_str());
     ImGui::Text("Directory:  %s", asset->get_directory().c_str());
-    if (texture_asset)
+    if (const auto* texture = dynamic_cast<const TextureAsset*>(asset))
     {
-        ImGui::Text("Resolution: %d x %d", texture_asset->get_width(), texture_asset->get_height());
-        ImGui::Text("Channels:   %d", texture_asset->get_nb_color_channels());
-        ImGui::Text("Texture ID: %d", texture_asset->get_texture_id());
+        ImGui::Text("Resolution: %d x %d", texture->get_width(), texture->get_height());
+        ImGui::Text("Channels:   %d", texture->get_channels());
     }
-    else if (const auto* model = dynamic_cast<const Model*>(asset))
+    else if (const auto* model = dynamic_cast<const ModelAsset*>(asset))
     {
         ImGui::Text("Vertices:   %u", model->get_vertices());
         ImGui::Text("Edges:      %u", model->get_unique_edges());
         ImGui::Text("Faces:      %u", model->get_faces());
     }
-    ImGui::Text("GL ID:      %u", asset->get_object_id());
+    ImGui::Text("Asset ID:   %u", asset->get_object_id());
     ImGui::EndTooltip();
 }
 
@@ -463,15 +448,7 @@ bool ImGuiB3D::MultiSpacing(int num_spaces)
 
 ImTextureID ImGuiB3D::GetAssetPreviewTextureId(const Asset* asset)
 {
-    if (!asset)
-    {
-        return 0;
-    }
-    if (const auto* texture = dynamic_cast<const Texture2D*>(asset); texture && !texture->is_cubemap())
-    {
-        return texture->get_texture_id();
-    }
-    return asset->get_thumbnail_id(); // 0 if no preview was captured
+    return asset ? static_cast<ImTextureID>(RenderResources::get_preview(asset->get_object_id())) : 0; // thumbnail, or the texture itself; 0 if none
 }
 
 bool ImGuiB3D::SeparatorWithSpacing(const int num_spaces)

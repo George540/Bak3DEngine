@@ -24,50 +24,39 @@ THE SOFTWARE.
 
 #pragma once
 
-#include "asset.h"
+#include "Common/resource_data.h"
+
 #include "Core/global_definitions.h"
+
+#include "Renderer/bounding_volume.h"
+#include "Renderer/renderer_resource.h"
 #include "Renderer/Buffers/buffer.h"
 #include "Renderer/Buffers/vertex_array.h"
-#include "Scene/bounding_volume.h"
 
-/*
- * Mesh resource that holds rendering data for rendering a mesh in the scene.
- * NOTE: This is not an resource on disk, but a transient read-only version
- *       of a unique part of a model found inside a model resource.
+/**
+ * GPU-bounded mesh data for the Renderer.
+ * Contains buffer objects and GPU draw commands.
  */
-class PrimitiveData : public Asset
+class PrimitiveData : public RenderResource
 {
 public:
-    PrimitiveData() = default;
-    PrimitiveData(const std::string& name);
-    ~PrimitiveData() override = default;
-
-    void draw() const
-    {
-        m_vao->bind();
-        glDrawElements(m_draw_mode, m_index_count, GL_UNSIGNED_INT, nullptr);
-        m_vao->unbind();
-    }
-
-    void draw_instanced(const GLsizei instance_count) const
-    {
-        m_vao->bind();
-        glDrawElementsInstanced(m_draw_mode, m_index_count, GL_UNSIGNED_INT, nullptr, instance_count);
-        m_vao->unbind();
-    }
-
-    const VertexArray* get_vao() const { return m_vao; }
-    const VertexBuffer* get_vbo() const { return m_vbo; }
-    const ElementBuffer* get_ebo() const { return m_ebo; }
+    void draw() const;
+    void draw_instanced(GLsizei n) const;
+    const VertexArray* get_vao() const { return m_vao.get(); }
+    const VertexBuffer* get_vbo() const { return m_vbo.get(); }
+    const ElementBuffer* get_ebo() const { return m_ebo.get(); }
     GLsizei get_index_count() const { return m_index_count; }
-
     virtual void bind_vertex_attributes() const {}
 
 protected:
-    VertexArray* m_vao = nullptr;
-    VertexBuffer* m_vbo = nullptr;
-    ElementBuffer* m_ebo = nullptr;
-
+    explicit PrimitiveData(std::string name, uint32_t source_id = 0)
+        : RenderResource(std::move(name), source_id), m_vao(std::make_unique<VertexArray>())
+    {
+        m_vao->bind();
+    }
+    std::unique_ptr<VertexArray> m_vao;
+    std::unique_ptr<VertexBuffer> m_vbo;
+    std::unique_ptr<ElementBuffer> m_ebo;
     GLsizei m_index_count = 0;
     GLenum m_draw_mode = GL_TRIANGLES;
 };
@@ -75,24 +64,14 @@ protected:
 class MeshData : public PrimitiveData
 {
 public:
-    MeshData() = default;
-    MeshData(std::vector<Vertex> vertices, std::vector<GLuint> indices, const std::string& name);
-    ~MeshData() override = default;
-
+    explicit MeshData(const MeshDescriptor& mesh_descriptor);
     void bind_vertex_attributes() const override;
-
-    const std::vector<Vertex>& get_vertices() const { return m_vertices; }
-    const std::vector<GLuint>& get_indices() const { return m_indices; }
-
     const BoundingAABB& get_aabb() const { return m_aabb; }
     const BoundingSphere& get_sphere() const { return m_sphere; }
 
 private:
     BoundingAABB m_aabb;
     BoundingSphere m_sphere;
-
-    std::vector<Vertex> m_vertices;
-    std::vector<GLuint> m_indices;
 };
 
 class QuadData : public PrimitiveData

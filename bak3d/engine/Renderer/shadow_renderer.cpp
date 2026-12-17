@@ -26,8 +26,13 @@ THE SOFTWARE.
 
 #include <algorithm>
 
+#include "bounding_volume.h"
 #include "debug_scope.h"
-#include "Asset/resource_manager.h"
+
+#include "renderer_resources.h"
+#include "Resources/mesh_data.h"
+#include "Resources/shader.h"
+
 #include "Scene/scene_manager.h"
 
 using namespace std;
@@ -138,7 +143,7 @@ void ShadowRenderer::render()
         return;
     }
 
-    const ShaderAssetRef shader = ResourceManager::get_shader("shadow_depth");
+    const ShaderRef shader = RenderResources::get_shader("shadow_depth");
 
     // Planar mapping
     glActiveTexture(GL_TEXTURE0 + SHADOW_MAP_TEXTURE_UNIT);
@@ -300,7 +305,7 @@ void ShadowRenderer::select_casters(span<const RenderLight> visible_lights, cons
         return;
     }
 
-    const ShaderAssetRef shader = ResourceManager::get_shader("shadow_depth");
+    const ShaderRef shader = RenderResources::get_shader("shadow_depth");
     if (!shader || !shader->is_shader_compiled())
     {
         return;
@@ -589,7 +594,7 @@ void ShadowRenderer::ensure_cube_capacity(size_t needed)
 
 void ShadowRenderer::render_point_lights()
 {
-    const ShaderAssetRef shader = ResourceManager::get_shader("shadow_cube");
+    const ShaderRef shader = RenderResources::get_shader("shadow_cube");
     if (!shader || !shader->is_shader_compiled())
     {
         return;

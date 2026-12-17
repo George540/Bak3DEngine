@@ -26,9 +26,8 @@ THE SOFTWARE.
 
 #include <windows.h>
 
+#include "Common/logger.h"
 #include "renderdoc/renderdoc_app.h"
-
-#include "Core/logger.h"
 
 namespace
 {

@@ -30,7 +30,6 @@ THE SOFTWARE.
 #include "Input/event_manager.h"
 
 #include "imgui.h"
-#include "stb_image.h"
 
 #include <GLFW/glfw3.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -39,11 +38,12 @@ THE SOFTWARE.
 #include "light_renderer.h"
 #include "post_processor.h"
 #include "renderer_pass.h"
+#include "renderer_resources.h"
 #include "shadow_renderer.h"
-#include "Asset/resource_manager.h"
+#include "Common/logger.h"
+#include "Resources/mesh_data.h"
 #include "Scene/scene.h"
 #include "Scene/scene_manager.h"
-#include "Scene/Objects/quad.h"
 
 using namespace std;
 
@@ -71,7 +71,7 @@ namespace
 
 	PagesData m_pages_data = PagesData();
 
-	Quad* m_quad = nullptr;
+	MeshRef m_screen_quad;
 }
 
 void Renderer::initialize()
@@ -113,10 +113,6 @@ void Renderer::initialize()
 
 	glfwSetFramebufferSizeCallback(r_window, on_framebuffer_size_callback);
 
-	// @TODO: Move stb_image to asset module since it's a file loading tool
-	// Tell stb_image.h to flip loaded texture's on the y-axis (before loading model).
-	stbi_set_flip_vertically_on_load(true);
-
 	// Somehow, glewInit triggers a glInvalidEnum... Let's ignore it
 	glGetError();
 
@@ -126,7 +122,13 @@ void Renderer::initialize()
 	LightRenderer::initialize();
 	ShadowRenderer::initialize();
 
-	B3D_LOG_INFO("Ending Renderer Initialization....");
+	// Initialize built-in rendering resources (default meshes, etc)
+	RenderResources::initialize_builtin_mesh_resources();
+
+	// Initialize screen quad for different render passes
+	m_screen_quad = RenderResources::get_mesh("Quad");
+
+	B3D_LOG_INFO("Renderer Initialized");
 }
 
 void Renderer::begin_frame()
@@ -218,9 +220,9 @@ void Renderer::end_frame()
 
 void Renderer::draw_quad()
 {
-	if (m_quad)
+	if (m_screen_quad.is_valid())
 	{
-		m_quad->draw();
+		m_screen_quad->draw();
 	}
 }
 
@@ -265,16 +267,16 @@ GLuint Renderer::process_asset_captures()
 	return thumbnail_id;
 }
 
-void Renderer::initialize_screen_quad()
-{
-	m_quad = new Quad();
-}
-
 void Renderer::shutdown()
 {
+	RenderResources::shutdown();
 	ShadowRenderer::shutdown();
 	LightRenderer::shutdown();
+
 	r_window = nullptr;
+
+	m_screen_quad = nullptr;   
+
 	r_dbo.reset();
 	r_viewport_fbo.reset();
 	r_msaa_fbo.reset();

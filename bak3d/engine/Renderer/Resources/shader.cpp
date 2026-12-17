@@ -25,19 +25,47 @@ THE SOFTWARE.
 #include "shader.h"
 
 #include <filesystem>
-#include <fstream>
 #include <iostream>
 #include <regex>
-#include <sstream>
+
 #include <glm/glm.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-#include "Core/logger.h"
+#include "Common/logger.h"
 
 using namespace std;
 
 namespace
 {
+    GLenum to_gl(const ShaderStage stage)
+    {
+        switch (stage)
+        {
+            case ShaderStage::Vertex:      return GL_VERTEX_SHADER;
+            case ShaderStage::Geometry:    return GL_GEOMETRY_SHADER;
+            case ShaderStage::Fragment:    return GL_FRAGMENT_SHADER;
+            case ShaderStage::Compute:     return GL_COMPUTE_SHADER;
+            case ShaderStage::TessControl: return GL_TESS_CONTROL_SHADER;
+            case ShaderStage::TessEval:    return GL_TESS_EVALUATION_SHADER;
+        }
+        return GL_VERTEX_SHADER; // unreachable for valid enums
+    }
+
+    
+    const char* stage_ext(const GLenum stage)
+    {
+        switch (stage)
+        {
+            case GL_VERTEX_SHADER:          return ".vert";
+            case GL_GEOMETRY_SHADER:        return ".geom";
+            case GL_FRAGMENT_SHADER:        return ".frag";
+            case GL_COMPUTE_SHADER:         return ".comp";
+            case GL_TESS_CONTROL_SHADER:    return ".tesc";
+            case GL_TESS_EVALUATION_SHADER: return ".tese";
+            default:                        return ".glsl"; // mostly for the helper files
+        }
+    }
+
     bool check_compile_errors(unsigned int shader_id, const string& shader_type, const string& shader_name)
     {
         GLint success = GL_FALSE;
@@ -93,85 +121,88 @@ namespace
     }
 }
 
-Shader::Shader()
-    : Asset(filesystem::absolute("shaders/line.vert").string(), "line")
-    , m_compiled(false)
+// ============================================================================
+// Lifetime
+// ============================================================================
+
+Shader::Shader(const ShaderDescriptor& desc) : RenderResource(desc.name, desc.source_id)
 {
-    ShaderStageMap shader_stage_sources;
-    shader_stage_sources.emplace(GL_VERTEX_SHADER, filesystem::absolute("shaders/line.vert").string());
-    shader_stage_sources.emplace(GL_FRAGMENT_SHADER, filesystem::absolute("shaders/line.frag").string());
+    build(desc);
 }
-
-Shader::Shader(ShaderStageMap stages, string name)
-    : Asset(stages.begin()->second,
-    move(name)),
-    m_stages(std::move(stages)),
-    m_compiled(false)
-{
-    build();
-}
-
-Shader::Shader(const Shader& other_shader) : Shader(other_shader.m_stages, other_shader.get_object_name()) {}
-
 Shader::~Shader()
 {
-    B3D_LOG_INFO("Shader %s has been deleted.", m_object_name.c_str());
+    if (m_program_id != 0)
+    {
+        glDeleteProgram(m_program_id); // Free on hot-swap, failed-build discard, and/or shutdown
+    }
+    B3D_LOG_INFO("Shader %s has been deleted.", get_object_name().c_str());
 }
 
-void Shader::build()
+void Shader::build(const ShaderDescriptor& desc)
 {
     bool any_error = false;
 
-    m_object_id = glCreateProgram();
+    m_program_id = glCreateProgram();
 
-    // Compile every declared stage and attach it
     vector<GLuint> shader_stage_ids;
-    shader_stage_ids.reserve(m_stages.size());
+    shader_stage_ids.reserve(desc.stages.size());
 
-    for (const auto& [gl_stage, path] : m_stages)
+    for (const auto& [stage, stage_source] : desc.stages)
     {
-        const string source = read_source(path);
-        if (source.empty())
+        // Empty text means the Asset module failed to read the file (it already logged why)
+        if (stage_source.source.empty())
         {
+            B3D_LOG_ERROR("[%s] %s has no source text (path: %s).", get_object_name().c_str(), stage_ext(to_gl(stage)), stage_source.path.c_str());
             any_error = true;
             continue;
         }
 
-        const char* src_ptr = source.c_str();
-        GLuint id = glCreateShader(gl_stage);
-        glShaderSource(id, 1, &src_ptr, nullptr);
-        glCompileShader(id);
+        const GLenum gl_stage = to_gl(stage);
+        const char* source_text = stage_source.source.c_str();
 
-        any_error |= check_compile_errors(id, get_shader_stage_name_file_extension(gl_stage), m_object_name);
+        const GLuint stage_id = glCreateShader(gl_stage);
+        glShaderSource(stage_id, 1, &source_text, nullptr);
+        glCompileShader(stage_id);
 
-        glAttachShader(m_object_id, id);
-        shader_stage_ids.push_back(id);
+        any_error |= check_compile_errors(stage_id, stage_ext(gl_stage), get_object_name());
+
+        glAttachShader(m_program_id, stage_id);
+        shader_stage_ids.push_back(stage_id);
+
+        m_has_compute |= (stage == ShaderStage::Compute);
     }
 
-    glLinkProgram(m_object_id);
-    any_error |= check_compile_errors(m_object_id, "PROGRAM", m_object_name);
+    glLinkProgram(m_program_id);
+    any_error |= check_compile_errors(m_program_id, "PROGRAM", get_object_name());
 
-    // Intermediate shader objects are no longer needed after linking
+    // Stage objects are no longer needed after linking
     for (const GLuint stage_id : shader_stage_ids)
     {
+        glDetachShader(m_program_id, stage_id);
         glDeleteShader(stage_id);
     }
+
+    glObjectLabel(GL_PROGRAM, m_program_id, -1, get_object_name().c_str());   // shows up by name in RenderDoc
 
     m_compiled = !any_error;
 
     if (m_compiled)
     {
-        B3D_LOG_INFO("Shader '%s' (ID %d) compiled.", m_object_name.c_str(), m_object_id);
+        B3D_LOG_INFO("Shader '%s' (program %u) compiled.", get_object_name().c_str(), m_program_id);
     }
     else
     {
-        B3D_LOG_ERROR("Shader '%s' failed. See above.", m_object_name.c_str());
+        B3D_LOG_ERROR("Shader '%s' failed. See above.", get_object_name().c_str());
     }
 }
 
+// ============================================================================
+// Use / dispatch
+// ============================================================================
+
 void Shader::use() const
 {
-    glUseProgram(m_object_id);
+    glUseProgram(m_program_id);
 }
 
 void Shader::unuse() const
@@ -181,7 +212,7 @@ void Shader::unuse() const
 
 void Shader::dispatch_compute(const GLuint work_group_local_size_x, const GLuint work_group_local_size_y, const GLuint work_group_local_size_z) const
 {
-    if (m_stages.contains(GL_COMPUTE_SHADER))
+    if (m_has_compute)
     {
         glDispatchCompute(work_group_local_size_x, work_group_local_size_y, work_group_local_size_z);
     }
@@ -189,109 +220,113 @@ void Shader::dispatch_compute(const GLuint work_group_local_size_x, const GLuint
 
 void Shader::dispatch_compute_1d(const GLuint total, const GLuint work_group_local_size_x) const
 {
-    if (m_stages.contains(GL_COMPUTE_SHADER))
+    if (m_has_compute)
     {
         const GLuint group_count = (total + work_group_local_size_x - 1) / work_group_local_size_x;
         glDispatchCompute(group_count, 1, 1);
     }
 }
 
+// ============================================================================
+// Uniforms
+// ============================================================================
+
 void Shader::set_bool(const string& name, bool value) const
 {
-    glUniform1i(get_uniform_location_checked(m_object_id, name, m_object_name), static_cast<int>(value));
+    glUniform1i(get_uniform_location_checked(m_program_id, name, get_object_name()), static_cast<int>(value));
 }
 
 void Shader::set_uint(const string& name, unsigned int value) const
 {
-    glUniform1ui(get_uniform_location_checked(m_object_id, name, m_object_name), value);
+    glUniform1ui(get_uniform_location_checked(m_program_id, name, get_object_name()), value);
 }
 
 void Shader::set_int(const string& name, int value) const
 {
-    glUniform1i(get_uniform_location_checked(m_object_id, name, m_object_name), value);
+    glUniform1i(get_uniform_location_checked(m_program_id, name, get_object_name()), value);
 }
 
 void Shader::set_float(const string& name, GLfloat value) const
 {
-    glUniform1f(get_uniform_location_checked(m_object_id, name, m_object_name), value);
+    glUniform1f(get_uniform_location_checked(m_program_id, name, get_object_name()), value);
 }
 
 void Shader::set_vec2(const string& name, const glm::vec2& value) const
 {
-    glUniform2fv(get_uniform_location_checked(m_object_id, name, m_object_name), 1, &value[0]);
+    glUniform2fv(get_uniform_location_checked(m_program_id, name, get_object_name()), 1, &value[0]);
 }
 
 void Shader::set_vec2(const string& name, float x, float y) const
 {
-    glUniform2f(get_uniform_location_checked(m_object_id, name, m_object_name), x, y);
+    glUniform2f(get_uniform_location_checked(m_program_id, name, get_object_name()), x, y);
 }
 
 void Shader::set_vec3(const string& name, const glm::vec3& value) const
 {
-    glUniform3fv(get_uniform_location_checked(m_object_id, name, m_object_name), 1, &value[0]);
+    glUniform3fv(get_uniform_location_checked(m_program_id, name, get_object_name()), 1, &value[0]);
 }
 
 void Shader::set_vec3(const string& name, float x, float y, float z) const
 {
-    glUniform3f(get_uniform_location_checked(m_object_id, name, m_object_name), x, y, z);
+    glUniform3f(get_uniform_location_checked(m_program_id, name, get_object_name()), x, y, z);
 }
 
 void Shader::set_vec4(const string& name, const glm::vec4& value) const
 {
-    glUniform4fv(get_uniform_location_checked(m_object_id, name, m_object_name), 1, &value[0]);
+    glUniform4fv(get_uniform_location_checked(m_program_id, name, get_object_name()), 1, &value[0]);
 }
 
 void Shader::set_vec4(const string& name, float x, float y, float z, float w) const
 {
-    glUniform4f(get_uniform_location_checked(m_object_id, name, m_object_name), x, y, z, w);
+    glUniform4f(get_uniform_location_checked(m_program_id, name, get_object_name()), x, y, z, w);
 }
 
 void Shader::set_mat2(const string& name, const glm::mat2& mat) const
 {
-    glUniformMatrix2fv(get_uniform_location_checked(m_object_id, name, m_object_name), 1, GL_FALSE, &mat[0][0]);
+    glUniformMatrix2fv(get_uniform_location_checked(m_program_id, name, get_object_name()), 1, GL_FALSE, &mat[0][0]);
 }
 
 void Shader::set_mat3(const string& name, const glm::mat3& mat) const
 {
-    glUniformMatrix3fv(get_uniform_location_checked(m_object_id, name, m_object_name), 1, GL_FALSE, &mat[0][0]);
+    glUniformMatrix3fv(get_uniform_location_checked(m_program_id, name, get_object_name()), 1, GL_FALSE, &mat[0][0]);
 }
 
 void Shader::set_mat4(const string& name, const glm::mat4& mat) const
 {
-    glUniformMatrix4fv(get_uniform_location_checked(m_object_id, name, m_object_name), 1, GL_FALSE, &mat[0][0]);
+    glUniformMatrix4fv(get_uniform_location_checked(m_program_id, name, get_object_name()), 1, GL_FALSE, &mat[0][0]);
 }
 
 void Shader::set_float_array(const string& name, const float* values, const GLsizei count) const
 {
-    glUniform1fv(get_uniform_location_checked(m_object_id, name, m_object_name), count, values);
+    glUniform1fv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, values);
 }
 
 void Shader::set_int_array(const string& name, const int* values, const GLsizei count) const
 {
-    glUniform1iv(get_uniform_location_checked(m_object_id, name, m_object_name), count, values);
+    glUniform1iv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, values);
 }
 
 void Shader::set_vec2_array(const string& name, const glm::vec2* values, const GLsizei count) const
 {
-    glUniform2fv(get_uniform_location_checked(m_object_id, name, m_object_name), count, glm::value_ptr(values[0]));
+    glUniform2fv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, glm::value_ptr(values[0]));
 }
 
 void Shader::set_vec3_array(const string& name, const glm::vec3* values, const GLsizei count) const
 {
-    glUniform3fv(get_uniform_location_checked(m_object_id, name, m_object_name), count, glm::value_ptr(values[0]));
+    glUniform3fv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, glm::value_ptr(values[0]));
 }
 
 void Shader::set_vec4_array(const string& name, const glm::vec4* values, const GLsizei count) const
 {
-    glUniform4fv(get_uniform_location_checked(m_object_id, name, m_object_name), count, glm::value_ptr(values[0]));
+    glUniform4fv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, glm::value_ptr(values[0]));
 }
 
 void Shader::set_mat3_array(const string& name, const glm::mat3* values, const GLsizei count) const
 {
-    glUniformMatrix3fv(get_uniform_location_checked(m_object_id, name, m_object_name), count, GL_FALSE, glm::value_ptr(values[0]));
+    glUniformMatrix3fv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, GL_FALSE, glm::value_ptr(values[0]));
 }
 
 void Shader::set_mat4_array(const string& name, const glm::mat4* values, const GLsizei count) const
 {
-    glUniformMatrix4fv(get_uniform_location_checked(m_object_id, name, m_object_name), count, GL_FALSE, glm::value_ptr(values[0]));
+    glUniformMatrix4fv(get_uniform_location_checked(m_program_id, name, get_object_name()), count, GL_FALSE, glm::value_ptr(values[0]));
 }

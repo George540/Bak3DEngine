@@ -25,8 +25,8 @@ THE SOFTWARE.
 #include "console.h"
 
 #include <imgui_internal.h>
+
 #include "imgui_b3d_extensions.h"
-#include "Core/logger.h"
 
 using namespace std;
 

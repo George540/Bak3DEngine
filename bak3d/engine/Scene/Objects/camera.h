@@ -25,44 +25,13 @@ THE SOFTWARE.
 #pragma once
 
 #include <glm/vec3.hpp>
-#include <glm/gtc/matrix_access.hpp>
 
 #include "renderable_object.h"
-#include "Renderer/Buffers/data_buffer.h"
 
-/*
- * Camera Frustum structure for culling object based on their bounding volumes or colliders
- */
-struct Frustum
-{
-	enum PlaneSide : uint8_t { Left, Right, Bottom, Top, Near, Far, Count };
+#include "Renderer/renderer_descriptors.h"
+#include "Renderer/renderer_resource.h"
 
-	Frustum() = default;
-	explicit Frustum(const glm::mat4& view_projection)
-	{
-		const glm::vec4 row0 = glm::row(view_projection, 0);
-		const glm::vec4 row1 = glm::row(view_projection, 1);
-		const glm::vec4 row2 = glm::row(view_projection, 2);
-		const glm::vec4 row3 = glm::row(view_projection, 3);
-
-		planes[Left] = row3 + row0;
-		planes[Right] = row3 - row0;
-		planes[Bottom] = row3 + row1;
-		planes[Top] = row3 - row1;
-		planes[Near] = row3 + row2; // OpenGL clip space (z in -1..1)
-		planes[Far] = row3 - row2;
-
-		for (glm::vec4& plane : planes)
-		{
-			if (const float length = glm::length(glm::vec3(plane)); length > 0.0f)
-			{
-				plane /= length;
-			}
-		}
-	}
-
-	std::array<glm::vec4, Count> planes;
-};
+using Frustum = RenderFrustum;
 
 /*
  * Camera class that contains every information for moving the viewport in world space.
@@ -113,7 +82,7 @@ private:
 	float m_far_plane = DEFAULT_FAR_PLANE;
 	float m_aspect_ratio = DEFAULT_ASPECT_RATIO;
 
-	TextureAssetRef m_sprite_texture;
+	TextureRef m_sprite_texture;
 
 	int m_camera_id = 0;
 

@@ -26,8 +26,22 @@ THE SOFTWARE.
 
 #include <string>
 
-#include "asset_definitions.h"
+#include "Common/resource_data.h"
 #include "Common/resource_map.h"
+
+#include "asset_definitions.h"
+#include "Assets/shader_asset.h"
+#include "Assets/texture_asset.h"
+
+/**
+ * Minimal struct that holds only vertex and index data for generated default geometry.
+ * Includes objects such as cube, sphere, torus, etc.
+ */
+struct PrimitiveMeshGeometry
+{
+    std::vector<Vertex> vertices;
+    std::vector<uint32_t> indices;
+};
 
 /*
  * CPU-side asset registry that loads files into plain data and owns them.

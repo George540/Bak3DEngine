@@ -44,7 +44,6 @@ THE SOFTWARE.
 #include "Panel/splash_screen.h"
 #include "Panel/viewport.h"
 
-#include "Core/logger.h"
 #include "Renderer/renderer.h"
 
 using namespace std;

@@ -1,8 +1,32 @@
-﻿#pragma once
+﻿/* ===========================================================================
+The MIT License (MIT)
 
-#include "Objects/camera.h"
+Copyright (c) 2022-2026 George Mavroeidis - GeoGraphics
 
-/*
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+=========================================================================== */
+
+#pragma once
+
+#include "renderer_descriptors.h"
+
+/**
  * Base for shapes that can be tested against a frustum.
  *  Volumes are stored in local space and transformed by a model matrix at test time.
  */
@@ -12,10 +36,10 @@ public:
     virtual ~BoundingVolume() = default;
 
     // Returns true if the volume is at least partially inside the frustum
-    [[nodiscard]] virtual bool is_on_frustum(const Frustum& frustum, const glm::mat4& model) const = 0;
+    [[nodiscard]] virtual bool is_on_frustum(const RenderFrustum& frustum, const glm::mat4& model) const = 0;
 };
 
-/*
+/**
  * Spherical version of the bounding volume (used for lights and circular shaped meshes).
  */
 class BoundingSphere : public BoundingVolume
@@ -23,7 +47,7 @@ class BoundingSphere : public BoundingVolume
 public:
     explicit BoundingSphere(const glm::vec3& center = glm::vec3(0.0f), const float radius = 0.0f) : m_center(center), m_radius(radius) {}
 
-    [[nodiscard]] bool is_on_frustum(const Frustum& frustum, const glm::mat4& model) const override
+    [[nodiscard]] bool is_on_frustum(const RenderFrustum& frustum, const glm::mat4& model) const override
     {
         const glm::vec3 world_center = glm::vec3(model * glm::vec4(m_center, 1.0f));
         const float max_scale = glm::max(glm::length(glm::vec3(model[0])), glm::max(glm::length(glm::vec3(model[1])), glm::length(glm::vec3(model[2]))));
@@ -47,7 +71,7 @@ private:
     float m_radius;
 };
 
-/*
+/**
  * Using AABB algorithm to decide intersection algorithms.
  */
 class BoundingAABB : public BoundingVolume
@@ -60,7 +84,7 @@ public:
         return BoundingAABB((min + max) * 0.5f, (max - min) * 0.5f);
     }
 
-    [[nodiscard]] bool is_on_frustum(const Frustum& frustum, const glm::mat4& model) const override
+    [[nodiscard]] bool is_on_frustum(const RenderFrustum& frustum, const glm::mat4& model) const override
     {
         const glm::vec3 world_center = glm::vec3(model * glm::vec4(m_center, 1.0f));
 

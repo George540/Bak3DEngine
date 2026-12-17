@@ -29,9 +29,9 @@ THE SOFTWARE.
 #include <utility>
 
 #include "imgui_b3d_extensions.h"
-#include "Asset/model.h"
-#include "Asset/resource_manager.h"
-#include "Asset/texture.h"
+#include "Asset/asset_manager.h"
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/texture.h"
 #include "Scene/scene_manager.h"
 
 using namespace std;
@@ -323,15 +323,16 @@ void AssetPanel::draw_asset_grid(AssetTreeNode& node)
 void AssetPanel::draw_folder_tile(AssetTreeNode* folder)
 {
     ImGui::PushID(folder);
-
-    const TextureAssetRef folder_icon = !folder->sub_folders.empty() || !folder->assets.empty() ? ResourceManager::get_texture("folder_icon.png") : ResourceManager::get_texture("folder_icon_empty.png");
-    const ImTextureID texture_id = folder_icon ? folder_icon->get_texture_id() : 0;
-
+    
+    const bool has_content = !folder->sub_folders.empty() || !folder->assets.empty();
+    const TextureRef folder_icon = RenderResources::get_texture(has_content ? "folder_icon.png" : "folder_icon_empty.png");
+    const ImTextureID texture_id = folder_icon.is_valid() ? folder_icon->get_texture_id() : 0;
+    
     if (draw_tile_button("##folder_button", texture_id, folder->name))
     {
         m_selected_folder = folder;
     }
-
+    
     ImGui::PopID();
 }
 
@@ -342,26 +343,8 @@ void AssetPanel::draw_asset_tile(const string& name, Asset* asset)
         return;
     }
 
-    const ImVec2 image_size = { m_tile_size, m_tile_size };
-
-    const auto texture_asset = dynamic_cast<Texture2D*>(asset);
-    const GLuint thumbnail_id = asset->get_thumbnail_id();
-    ImTextureID texture_id;
-    if (texture_asset)
-    {
-        texture_id = texture_asset->get_texture_id();
-    }
-    else if (thumbnail_id != 0)
-    {
-        texture_id = thumbnail_id;
-    }
-    else
-    {
-        texture_id = asset->get_object_id();
-    }
-
+    const ImTextureID texture_id = ImGuiB3D::GetAssetPreviewTextureId(asset);
     ImGui::PushID(name.c_str());
-
     const bool clicked = draw_tile_button("##asset_button", texture_id, name);
 
     if (ImGui::IsItemActive() || ImGui::IsItemHovered())
@@ -377,11 +360,11 @@ void AssetPanel::draw_asset_tile(const string& name, Asset* asset)
         ImGuiB3D::AssetTooltip(asset);
     }
 
-    if (const auto model_asset = dynamic_cast<Model*>(asset); clicked && model_asset)
+    if (const auto model_asset = dynamic_cast<ModelAsset*>(asset); clicked && model_asset)    // model spawn behaviour kept as requested
     {
         const glm::vec3 spawn_position = SceneManager::get_current_scene()->process_spawn_position();
         SceneObject* object_to_parent = SceneManager::get_current_scene()->get_selected_scene_object();
-        SceneManager::get_current_scene()->instantiate_model(ResourceManager::get_model(model_asset->get_file_name()), object_to_parent, spawn_position);
+        SceneManager::get_current_scene()->instantiate_model(AssetManager::get_model(model_asset->get_file_name()), object_to_parent, spawn_position);
     }
 
     ImGui::PopID();
@@ -392,7 +375,7 @@ void AssetPanel::insert_to_tree(const ResourceMap<T>& map)
 {
     for (auto& [name, ref] : map.all())
     {
-        Asset* asset = ref.ref()->asset;
+        Asset* asset = ref.ref()->resource;
         if (!asset)
         {
             continue;
@@ -400,7 +383,7 @@ void AssetPanel::insert_to_tree(const ResourceMap<T>& map)
 
         // Skip texture assets that are meant to be for editor-based entities only.
         // Those are not viewable or usable in the engine.
-        if (const auto* texture = dynamic_cast<Texture2D*>(asset); texture && texture->is_editor_texture())
+        if (const auto* texture = dynamic_cast<TextureAsset*>(asset); texture && texture->is_editor_texture())
         {
             continue;
         }
@@ -449,9 +432,9 @@ void AssetPanel::insert_to_tree(const ResourceMap<T>& map)
 
 void AssetPanel::build_asset_tree()
 {
-    const size_t current_assets_count = ResourceManager::Models.size()
-                                        + ResourceManager::Textures.size()
-                                        + ResourceManager::Materials.size();
+    const size_t current_assets_count = AssetManager::Models.size()
+                                        + AssetManager::Textures.size()
+                                        + AssetManager::Materials.size();
     if (current_assets_count == m_last_asset_count)
     {
         return;
@@ -463,8 +446,8 @@ void AssetPanel::build_asset_tree()
     m_root.full_path = string(BAK3D_ASSETS_DIR);
     const size_t root_folder_index = m_root.full_path.find_last_of('/');
     m_root.name = m_root.full_path.substr(root_folder_index + 1);
-    insert_to_tree(ResourceManager::Models);
-    insert_to_tree(ResourceManager::Textures);
-    insert_to_tree(ResourceManager::Materials);
+    insert_to_tree(AssetManager::Models);
+    insert_to_tree(AssetManager::Textures);
+    insert_to_tree(AssetManager::Materials);
     m_last_asset_count = current_assets_count;
 }

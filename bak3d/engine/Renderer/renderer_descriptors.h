@@ -35,34 +35,35 @@ THE SOFTWARE.
 static constexpr GLuint CAMERA_UBO_BINDING = 0;
 
 /**
- * Renderer version of the Frustum structure
+ * Frustum structure for the Renderer's view
  */
 struct RenderFrustum
 {
     std::array<glm::vec4, 6> planes{};
 
-    static RenderFrustum from_view_projection(const glm::mat4& vp)
+    RenderFrustum() = default;
+
+    explicit RenderFrustum(const glm::mat4& vp)
     {
         const glm::vec4 r0 = glm::row(vp, 0);
         const glm::vec4 r1 = glm::row(vp, 1);
         const glm::vec4 r2 = glm::row(vp, 2);
         const glm::vec4 r3 = glm::row(vp, 3);
 
-        RenderFrustum result{{
-            r3 + r0, r3 - r0,
-            r3 + r1, r3 - r1,
-            r3 + r2, r3 - r2
-        }};
+        planes = { { r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 + r2, r3 - r2  }};
 
-        for (glm::vec4& plane : result.planes)
+        for (glm::vec4& plane : planes)
         {
-            if (const float length = glm::length(glm::vec3(plane)); length > 0.0f)
+            if (const float plane_length = glm::length(glm::vec3(plane)); plane_length > 0.0f)
             {
-                plane /= length;
+                plane /= plane_length;
             }
         }
+    }
 
-        return result;
+    static RenderFrustum from_view_projection(const glm::mat4& view_projection_matrix)
+    {
+        return RenderFrustum(view_projection_matrix);
     }
 
     bool contains_sphere(const glm::vec3& center, const float radius) const

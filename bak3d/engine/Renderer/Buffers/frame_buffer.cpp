@@ -24,7 +24,9 @@ THE SOFTWARE.
 
 #include "frame_buffer.h"
 
-#include "Core/logger.h"
+#include <cassert>
+
+#include "Common/logger.h"
 
 FrameBuffer::FrameBuffer(
     GLsizeiptr size,

@@ -26,12 +26,15 @@ THE SOFTWARE.
 
 #include <glm/detail/type_quat.hpp>
 
-#include "Asset/material.h"
+#include "Scene/scene_object.h"
+
 #include "Core/global_definitions.h"
 #include "Core/core_interface.h"
+
+#include "Renderer/renderer_resource.h"
 #include "Renderer/Buffers/buffer.h"
 #include "Renderer/Buffers/vertex_array.h"
-#include "Scene/scene_object.h"
+#include "Renderer/Resources/material.h"
 
 /*
  * Base primitive object class for drawable engine scene objects.
@@ -49,21 +52,21 @@ protected:
 
     void apply_material() const { if (has_material()) (*m_material_slot)->apply(); }
 public:
-    RenderableObject(const MaterialAssetRef& material, const glm::vec3 position, const std::string& name, const bool is_editor_only = false);
+    RenderableObject(const MaterialRef& material, const glm::vec3 position, const std::string& name, const bool is_editor_only = false);
     ~RenderableObject() override = default;
 
     void update(float dt) override;
     void draw() const override;
 
-    void set_mesh(const MeshAssetRef& mesh) const { *m_mesh_slot = mesh; }
+    void set_mesh(const MeshRef& mesh) const { *m_mesh_slot = mesh; }
     void set_mesh_slot(const MeshSlot& mesh_slot) { m_mesh_slot = mesh_slot; }
     bool has_mesh() const { return m_mesh_slot && *m_mesh_slot && m_mesh_slot->is_valid(); }
-    MeshAssetRef get_mesh() const { return *m_mesh_slot; }
+    MeshRef get_mesh() const { return *m_mesh_slot; }
 
-    void set_material(const MaterialAssetRef& material) const { *m_material_slot = material; } // Standalone objects swap their own slot
+    void set_material(const MaterialRef& material) const { *m_material_slot = material; } // Standalone objects swap their own slot
     void set_material_slot(const MaterialSlot& slot) { m_material_slot = slot; } // Adopt a shared slot from a parent model
     bool has_material() const { return m_material_slot && *m_material_slot && m_material_slot->is_valid(); }
-    MaterialAssetRef get_material() const { return *m_material_slot; }
+    MaterialRef get_material() const { return *m_material_slot; }
 
     void set_visible(bool visible) { m_is_visible = visible; }
     bool is_visible() const { return m_is_visible; }
@@ -84,7 +87,7 @@ protected:
     void ensure_capacity();
     void upload_instance_data() const;
 public:
-    InstancedRenderableObject(const MaterialAssetRef& material, const glm::vec3 position, const std::string& name);
+    InstancedRenderableObject(const MaterialRef& material, const glm::vec3 position, const std::string& name);
     ~InstancedRenderableObject() override;
 
     void draw() const override;

@@ -25,8 +25,11 @@ THE SOFTWARE.
 #include "scene_graph.h"
 
 #include "imgui_b3d_extensions.h"
-#include "Asset/resource_manager.h"
-#include "Scene/mesh_factory.h"
+
+#include "Asset/asset_manager.h"
+
+#include "Renderer/renderer_resources.h"
+
 #include "Scene/scene.h"
 #include "Scene/scene_manager.h"
 
@@ -175,14 +178,14 @@ void SceneGraph::draw_add_object_popup()
                         object_to_parent,
                         spawn_position,
                         primitive.name,
-                        ResourceManager::get_material("default_material"),
+                        RenderResources::get_material("default_material"),
                         primitive.name
                     );
                 }
             }
             if (ImGui::MenuItem("Suzane"))
             {
-                SceneManager::get_current_scene()->instantiate_model(ResourceManager::get_model("suzanne.obj"), object_to_parent, spawn_position);
+                SceneManager::get_current_scene()->instantiate_model(AssetManager::get_model("suzanne.obj"), object_to_parent, spawn_position);
             }
 
             ImGui::EndMenu();
@@ -191,7 +194,7 @@ void SceneGraph::draw_add_object_popup()
         {
             if (ImGui::MenuItem("Static Mesh"))
             {
-                SceneManager::get_current_scene()->instantiate<Mesh>(object_to_parent, spawn_position, "Cube", ResourceManager::get_material("default_material"), "Cube");
+                SceneManager::get_current_scene()->instantiate<Mesh>(object_to_parent, spawn_position, "Cube", RenderResources::get_material("default_material"), "Cube");
             }
             if (ImGui::MenuItem("Instanced Static Mesh"))
             {

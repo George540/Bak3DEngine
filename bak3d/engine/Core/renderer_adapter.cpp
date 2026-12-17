@@ -86,3 +86,33 @@ vector<RenderLight> RendererAdapter::make_render_lights(const vector<Light*>& li
 
     return render_lights;
 }
+
+ShaderDescriptor RendererAdapter::make_shader_descriptor(const ShaderAsset& shader_asset)
+{
+    return { .name = shader_asset.get_object_name(), .source_id = shader_asset.get_object_id(), .stages = shader_asset.get_stages() };
+}
+
+TextureDescriptor RendererAdapter::make_texture_descriptor(const TextureAsset& texture_asset)
+{
+    return { .name = texture_asset.get_object_name(), .source_id = texture_asset.get_object_id(), .width = texture_asset.get_width(), .height = texture_asset.get_height(), .channels = texture_asset.get_channels(), .pixels = texture_asset.get_pixels() };
+}
+
+CubemapDescriptor RendererAdapter::make_cubemap_descriptor(const TextureAsset& cubemap_asset)
+{
+    CubemapDescriptor cubemap_descriptor { .name = cubemap_asset.get_object_name(), .source_id = cubemap_asset.get_object_id(), .face_size = cubemap_asset.get_width() };
+    for (size_t f = 0; f < 6; ++f)
+    {
+        cubemap_descriptor.faces[f] = cubemap_asset.get_face(f);
+    }
+    return cubemap_descriptor;
+}
+
+MaterialDescriptor RendererAdapter::make_material_descriptor(const MaterialAsset& material_asset)
+{
+    return { .name = material_asset.get_object_name(), .source_id = material_asset.get_object_id(), .shader_name = material_asset.get_shader_name(), .uniforms = material_asset.get_uniforms(), .textures = material_asset.get_textures() };
+}
+
+MeshDescriptor RendererAdapter::make_mesh_descriptor(const MeshAsset& model_asset)
+{
+    return { .name = model_asset.get_object_name(), .source_id = model_asset.get_object_id(), .vertices = model_asset.get_vertices(), .indices = model_asset.get_indices() };
+}

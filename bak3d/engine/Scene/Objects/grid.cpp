@@ -30,15 +30,14 @@ THE SOFTWARE.
 
 #include "grid.h"
 
-#include "Asset/mesh_data.h"
-#include "Asset/resource_manager.h"
-#include "Core/logger.h"
+#include "Renderer/renderer_resources.h"
+
 
 Grid::Grid()
-	: RenderableObject(ResourceManager::get_material("grid"), glm::vec3(0.0f, 0.0f, 0.0f), "Grid")
+	: RenderableObject(RenderResources::get_material("grid"), glm::vec3(0.0f, 0.0f, 0.0f), "Grid")
 {
 	m_is_editor_only = true;
-	m_mesh_slot = make_mesh_slot(ResourceManager::get_mesh("Grid"));
+	m_mesh_slot = make_mesh_slot(RenderResources::get_mesh("Grid"));
 	object_type = SceneObjectType::Debug;
 	
 	B3D_LOG_INFO("Setting up grid...");

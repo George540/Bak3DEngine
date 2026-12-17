@@ -22,18 +22,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 =========================================================================== */
 
-// =====================================================================================
-// Texture2D class was made by George Mavroeidis as a utility class for texture loading.
-// It contains a set of data that are loaded in the constructor of the class and stored
-// within the declared object. It can be used by all objects that load texture files
-// =====================================================================================
-
 #pragma once
 
-#include <assimp/material.h>
-#include <array>
+#include <glad/glad.h>
 
-#include "asset.h"
+#include "Common/resource_data.h"
+#include "Renderer/renderer_resource.h"
 
 /*
  * Decoded RGB8 pixel data for the 6 cubemap faces (+X, -X, +Y, -Y, +Z, -Z).
@@ -47,21 +41,17 @@ struct CubemapImageData
     bool is_valid() const { return width > 0 && !faces[0].empty(); }
 };
 
-/*
- * Class that stores texture data in memory loaded from an image resource on disk.
- * Used to bind textures in the GPU when called, integrates with assimp structure as well.
- * @todo: Consider bindless rendering for textures
+/**
+ * GPU-bound resource and commands for texture units in the Renderer.
  */
-class Texture2D : public Asset
+class Texture2D : public RenderResource
 {
 public:
-    Texture2D() = default;
-    Texture2D(const std::string& path, const std::string& file_name, bool is_editor = false);
-    Texture2D(const std::string& path, const std::string& file_name, CubemapImageData cubemap_image_data);
-    Texture2D(const Texture2D&) = delete;
+    explicit Texture2D(const TextureDescriptor& texture_descriptor);
+    explicit Texture2D(const CubemapDescriptor& texture_descriptor);
     ~Texture2D() override;
 
-    void bind(int unit_slot) const; // binds the texture as the current active GL_TEXTURE_2D texture object
+    void bind(int unit_slot) const;
     static void unbind(int unit_slot = 0, GLenum target = GL_TEXTURE_2D);
     static void unbind_all(int slot_count);
 
@@ -70,17 +60,13 @@ public:
     bool is_cubemap() const { return m_target == GL_TEXTURE_CUBE_MAP; }
     int get_width() const { return m_width; }
     int get_height() const { return m_height; }
-    int get_nb_color_channels() const { return m_nb_color_channels; }
-    bool is_editor_texture() const { return m_is_editor; }
 
-    Texture2D& operator=(const Texture2D&) = delete;
-    bool operator==(const Texture2D& other) const;
-    bool operator!=(const Texture2D& other) const;
-
+    // Used mostly for the editor: +Z thumbnail for cubemaps, otherwise, the texture id itself
+    GLuint get_preview_id() const { return m_preview_id ? m_preview_id : m_texture_id; }
 private:
-    GLuint m_texture_id;
+    GLuint m_texture_id = 0;
+    GLuint m_preview_id = 0;
     GLenum m_target = GL_TEXTURE_2D;
-    int m_width, m_height; // texture image dimensions: width and height of loaded image in pixels
-    int m_nb_color_channels; // the number of color components in the loaded image
-    bool m_is_editor;
+    int m_width = 0;
+    int m_height = 0;
 };

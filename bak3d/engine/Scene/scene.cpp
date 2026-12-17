@@ -31,13 +31,22 @@ THE SOFTWARE.
 #include <ranges>
 
 #include "editor.h"
-#include "Asset/model.h"
-#include "Asset/resource_manager.h"
+
+#include "Asset/Assets/model_asset.h"
+#include "Asset/asset_manager.h"
+#include "Common/logger.h"
+
 #include "Input/event_manager.h"
+
 #include "Objects/camera.h"
 #include "Objects/grid.h"
 #include "Objects/light.h"
+
+#include "Renderer/bounding_volume.h"
 #include "Renderer/renderer.h"
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
+#include "Renderer/Resources/shader.h"
 
 using namespace std;
 
@@ -46,7 +55,7 @@ namespace
     constexpr float FRAMING_MARGIN = 1.15f; // padding around the resource
     constexpr float HALF_FOV_RADIANS = glm::radians(DEFAULT_CAMERA_FOV * 0.5f);
 
-    bool is_previewable_shader(const ShaderAssetRef& shader)
+    bool is_previewable_shader(const ShaderRef& shader)
     {
         if (!shader.is_valid() || !shader->is_shader_compiled()) return false;
         const string& name = shader->get_object_name();
@@ -56,31 +65,20 @@ namespace
     // Draws deferred (gbuffer) materials through the forward "lit" shader, keeping textures and uniforms
     struct PreviewShaderOverride
     {
-        vector<pair<MaterialAsset*, ShaderAssetRef>> saved;
+        vector<pair<MaterialModule*, ShaderRef>> saved;      // was Material*
 
         explicit PreviewShaderOverride(const vector<Mesh*>& meshes)
         {
-            const ShaderAssetRef lit = ResourceManager::get_shader("lit");
-            if (!lit.is_valid() || !lit->is_shader_compiled())
-            {
-                return;
-            }
+            const ShaderRef lit = RenderResources::get_shader("lit");
+            if (!lit.is_valid() || !lit->is_shader_compiled()) { return; }
 
             for (const Mesh* mesh : meshes)
             {
-                if (!mesh->has_material())
-                {
-                    continue;
-                }
+                if (!mesh->has_material()) { continue; }
+                MaterialModule* material = mesh->get_material().operator->();
+                if (ranges::any_of(saved, [material](const auto& e) { return e.first == material; })) { continue; }
 
-                MaterialAsset* material = mesh->get_material().operator->();
-                
-                if (ranges::any_of(saved, [material](const auto& e){ return e.first == material; }))
-                {
-                    continue;
-                }
-
-                const ShaderAssetRef original = material->get_shader();
+                const ShaderRef original = material->get_shader();
                 if (original.is_valid() && original->get_object_name() == "gbuffer")
                 {
                     saved.emplace_back(material, original);
@@ -88,11 +86,7 @@ namespace
                 }
             }
         }
-
-        ~PreviewShaderOverride()
-        {
-            for (auto& [material, shader] : saved) material->set_shader(shader);
-        }
+        ~PreviewShaderOverride() { for (auto& [material, shader] : saved) material->set_shader(shader); }
     };
 }
 
@@ -127,24 +121,28 @@ ModelNodeObject* Scene::instantiate_model(const ModelAssetRef& model, SceneObjec
     }
 
     const ModelNode* root_node = model->get_root_node();
-
     ModelNodeObject* model_root = instantiate<ModelNodeObject>(parent, position, model->get_object_name());
 
-    for (const MeshAssetRef& mesh_ref : root_node->meshes)
+    // The Model only knows its default material by name.
+    // Resolve to the GPU material once per instance.
+    const string& material_name = model->get_default_material_name();
+    const MaterialRef material = RenderResources::Materials.contains(material_name)
+                               ? RenderResources::get_material(material_name)
+                               : RenderResources::get_material("default_material");
+
+    for (const MeshAssetRef& mesh_asset : root_node->meshes)
     {
-        const Mesh* mesh_object = instantiate<Mesh>(model_root, mesh_ref, mesh_ref->get_object_name());
-        mesh_object->set_material(model->get_current_material());
+        const Mesh* mesh_object = instantiate<Mesh>(model_root, RenderResources::get_mesh(mesh_asset->get_key()), mesh_asset->get_object_name());
+        mesh_object->set_material(material);
     }
-    
     for (auto& child_node : root_node->children)
     {
-        instantiate_model_mesh(model, model_root, child_node.get(), root_node->local_transform);
+        instantiate_model_mesh(material, model_root, child_node.get(), root_node->local_transform);
     }
-
     return model_root;
 }
 
-void Scene::instantiate_model_mesh(const ModelAssetRef& model, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform)
+void Scene::instantiate_model_mesh(const MaterialRef& material, SceneObject* model_root, const ModelNode* model_node, const glm::mat4& accumulated_transform)
 {
     const glm::mat4 node_transform = accumulated_transform * model_node->local_transform;
 
@@ -155,20 +153,18 @@ void Scene::instantiate_model_mesh(const ModelAssetRef& model, SceneObject* mode
         glm::quat rotation;
         glm::decompose(node_transform, scale, rotation, translation, skew, perspective);
 
-        for (const MeshAssetRef& mesh_ref : model_node->meshes)
+        for (const MeshAssetRef& mesh_asset : model_node->meshes)
         {
-            Mesh* mesh_object = instantiate<Mesh>(model_root, mesh_ref, mesh_ref->get_object_name());
-            mesh_object->set_material(model->get_current_material());
-
+            Mesh* mesh_object = instantiate<Mesh>(model_root, RenderResources::get_mesh(mesh_asset->get_key()), mesh_asset->get_object_name());
+            mesh_object->set_material(material);
             mesh_object->transform.set_local_position(translation);
             mesh_object->transform.set_local_euler_rotation(glm::degrees(glm::eulerAngles(rotation)));
             mesh_object->transform.set_local_scale(scale);
         }
     }
-
     for (auto& child : model_node->children)
     {
-        instantiate_model_mesh(model, model_root, child.get(), node_transform);
+        instantiate_model_mesh(material, model_root, child.get(), node_transform);
     }
 }
 
@@ -273,8 +269,8 @@ void Scene::initialize_default_scene_objects()
 {
     instantiate_editor<Grid>();
     instantiate<Light>(nullptr, LightType::Directional, glm::vec3(-2.5f, 2.5f, 2.5f));
-    instantiate<Mesh>(nullptr, glm::vec3(0.0f, 1.0f, 0.0f), "Cube", ResourceManager::get_material("default_material"), "Cube");
-    const auto plane_object = instantiate<Mesh>(nullptr, glm::vec3(0.0f), "Plane", ResourceManager::get_material("default_material"), "Plane");
+    instantiate<Mesh>(nullptr, glm::vec3(0.0f, 1.0f, 0.0f), "Cube",  RenderResources::get_material("default_material"), "Cube");
+    const auto plane_object = instantiate<Mesh>(nullptr, glm::vec3(0.0f), "Plane", RenderResources::get_material("default_material"), "Plane");
     plane_object->transform.set_local_scale(glm::vec3(15.0f, 1.0f, 15.0f));
 
     // Default Game camera in scene
@@ -530,26 +526,26 @@ void Scene::frame_camera_on_meshes() const
     // Small or big resource, it will be framed inside the thumbnail correctly.
     for (const Mesh* mesh : m_meshes)
     {
-        if (!mesh->has_mesh())
-        {
-            continue;
-        }
+        if (!mesh->has_mesh()) { continue; }
         const auto* data = dynamic_cast<const MeshData*>(mesh->get_mesh().operator->());
-        if (!data)
-        {
-            continue;
-        }
+        if (!data) { continue; }
 
         const glm::mat4 model = mesh->transform.get_global_model_matrix();
-        for (const Vertex& v : data->get_vertices())
+        const BoundingAABB& box = data->get_aabb();
+        for (int corner = 0; corner < 8; ++corner)
         {
-            const glm::vec3 p = glm::vec3(model * glm::vec4(v.position, 1.0f));
+            const glm::vec3 sign((corner & 1) ? 1.0f : -1.0f, (corner & 2) ? 1.0f : -1.0f, (corner & 4) ? 1.0f : -1.0f);
+            const glm::vec3 p = glm::vec3(model * glm::vec4(box.get_center() + sign * box.get_extents(), 1.0f));
             min_p = glm::min(min_p, p);
             max_p = glm::max(max_p, p);
         }
     }
 
-    if (min_p.x > max_p.x) { min_p = glm::vec3(-0.5f); max_p = glm::vec3(0.5f); }
+    if (min_p.x > max_p.x)
+    {
+        min_p = glm::vec3(-0.5f);
+        max_p = glm::vec3(0.5f);
+    }
 
     const glm::vec3 center = (min_p + max_p) * 0.5f;
     const float radius = glm::max(glm::length(max_p - min_p) * 0.5f, 0.001f);
@@ -566,21 +562,14 @@ void Scene::frame_camera_on_meshes() const
     m_current_editor_camera->transform.set_local_euler_rotation(glm::vec3(pitch, yaw, 0.0f));
 }
 
-void Scene::finish_preview_capture(Asset* asset, SceneObject* preview_object)
+void Scene::finish_preview_capture(const uint32_t source_id, SceneObject* preview_object)
 {
     if (!preview_object)
     {
         return;
     }
 
-    const GLuint thumbnail_id = render_preview_thumbnail();
-
-    if (const GLuint old_id = asset->get_thumbnail_id(); old_id != 0)
-    {
-        glDeleteTextures(1, &old_id);
-    }
-    asset->set_thumbnail_id(thumbnail_id);
-
+    RenderResources::set_thumbnail(source_id, render_preview_thumbnail());
     destroy(preview_object);
 }
 
@@ -592,9 +581,18 @@ void Scene::capture_all_asset_previews()
     EventManager::set_viewport_width(PREVIEW_THUMBNAIL_SIZE);
     EventManager::set_viewport_height(PREVIEW_THUMBNAIL_SIZE);
 
-    for (const auto& model : ResourceManager::Models.all() | views::values) capture_model_preview(model);
-    for (const auto& material : ResourceManager::Materials.all() | views::values) capture_material_preview(material);
-    for (const auto& mesh : ResourceManager::Meshes.all() | views::values) capture_mesh_preview(mesh);
+    for (const auto& model : AssetManager::Models.all() | views::values)
+    {
+        capture_model_preview(model);
+    }
+    for (const auto& material : RenderResources::Materials.all() | views::values)
+    {
+        capture_material_preview(material);
+    }
+    for (const auto& mesh : RenderResources::Meshes.all() | views::values)
+    {
+        capture_mesh_preview(mesh);
+    }
 
     EventManager::set_viewport_width(original_w);
     EventManager::set_viewport_height(original_h);
@@ -607,20 +605,20 @@ void Scene::capture_model_preview(const ModelAssetRef& model)
         return;
     }
     SceneObject* instance = instantiate_model(model, nullptr, glm::vec3(0.0f));
-    finish_preview_capture(model.operator->(), instance);
+    finish_preview_capture(model->get_object_id(), instance);
 }
 
-void Scene::capture_material_preview(const MaterialAssetRef& material)
+void Scene::capture_material_preview(const MaterialRef& material)
 {
     if (!material || !is_previewable_shader(material->get_shader()))
     {
         return;
     }
     SceneObject* instance = instantiate<Mesh>(nullptr, glm::vec3(0.0f), "MaterialPreview", material, "Sphere");
-    finish_preview_capture(material.operator->(), instance);
+    finish_preview_capture(material->get_source_id(), instance);
 }
 
-void Scene::capture_mesh_preview(const MeshAssetRef& mesh)
+void Scene::capture_mesh_preview(const MeshRef& mesh)
 {
     // Only Mesh data can be previewed. Skip Grid/Quad layouts
     if (!mesh || !dynamic_cast<MeshData*>(mesh.operator->()))
@@ -628,7 +626,7 @@ void Scene::capture_mesh_preview(const MeshAssetRef& mesh)
         return;
     }
     SceneObject* instance = instantiate<Mesh>(nullptr, mesh, mesh->get_object_name()); // default material
-    finish_preview_capture(mesh.operator->(), instance);
+    finish_preview_capture(mesh->get_source_id(), instance);
 }
 
 void Scene::gather_rendering_data() const

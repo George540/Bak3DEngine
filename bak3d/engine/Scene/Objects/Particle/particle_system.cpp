@@ -1,17 +1,43 @@
+/* ===========================================================================
+The MIT License (MIT)
+
+Copyright (c) 2022-2026 George Mavroeidis - GeoGraphics
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+=========================================================================== */
+
 #include "particle_system.h"
 
-#include "Asset/mesh_data.h"
-#include "Asset/resource_manager.h"
+#include "Common/logger.h"
 
-#include "Core/logger.h"
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
+#include "Renderer/Resources/shader.h"
+#include "Renderer/Resources/texture.h"
 
 using namespace std;
 
 ParticleSystem::ParticleSystem(glm::vec3 position, const string& name)
-    : RenderableObject(ResourceManager::get_material("particle"), position, name)
+    : RenderableObject(RenderResources::get_material("particle"), position, name)
 {
     object_type = SceneObjectType::ParticleSystem;
-    m_mesh_slot = make_mesh_slot(ResourceManager::get_mesh("Quad"));
+    m_mesh_slot = make_mesh_slot(RenderResources::get_mesh("Quad"));
 
     // Add one emitter by default
     add_emitter();
@@ -116,7 +142,7 @@ void ParticleSystem::draw() const
 
         it->second.vao->bind();
 
-        const TextureAssetRef& texture = emitter->get_texture();
+        const TextureRef& texture = emitter->get_texture();
         if (texture)
         {
             texture->bind(0);

@@ -25,12 +25,13 @@ THE SOFTWARE.
 #include "environment.h"
 
 #include "imgui_b3d_extensions.h"
-#include "Asset/resource_manager.h"
+
+#include "Asset/asset_manager.h"
+
 #include "Core/global_settings.h"
-#include "Input/event_manager.h"
-#include "Input/renderdoc_manager.h"
-#include "Renderer/renderer.h"
+
 #include "Renderer/shadow_renderer.h"
+
 #include "Scene/Objects/light.h"
 
 using namespace std;
@@ -102,7 +103,7 @@ void Environment::draw_skybox_settings()
         // Image selection
         if (static_cast<SkyboxMode>(mode) == SkyboxMode::Cubemap)
         {
-            if (ResourceManager::Cubemaps.empty())
+            if (AssetManager::Cubemaps.empty())
             {
                 ImGui::TextDisabled("No cubemaps found in assets/skybox.");
             }
@@ -113,9 +114,9 @@ void Environment::draw_skybox_settings()
                 const string before_pick = cubemap_name;
 
                 ImTextureID preview_id = 0;
-                if (ResourceManager::Cubemaps.contains(cubemap_name))
+                if (AssetManager::Cubemaps.contains(cubemap_name))
                 {
-                    preview_id = ImGuiB3D::GetAssetPreviewTextureId(ResourceManager::Cubemaps.get(cubemap_name).ref()->asset);
+                    preview_id = ImGuiB3D::GetAssetPreviewTextureId(AssetManager::Cubemaps.get(cubemap_name).ref().get()->resource);
                 }
 
                 if (ImGuiB3D::PropertyImageButton("Cubemap", "Select the cubemap image used by the skybox.", preview_id, ImVec2(50.0f, 50.0f), ImVec2(0, 1), ImVec2(1, 0)))
@@ -123,7 +124,7 @@ void Environment::draw_skybox_settings()
                     ImGui::OpenPopup("##picker_skybox_cubemap");
                 }
 
-                ImGuiB3D::AssetPickerPopup("##picker_skybox_cubemap", "Cubemaps", ResourceManager::Cubemaps, &cubemap_name);
+                ImGuiB3D::AssetPickerPopup("##picker_skybox_cubemap", "Cubemaps", AssetManager::Cubemaps, &cubemap_name);
 
                 ImGui::SameLine();
                 ImGui::Text("%s", cubemap_name.c_str());

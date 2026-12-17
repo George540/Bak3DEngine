@@ -27,7 +27,6 @@ THE SOFTWARE.
 #include <vector>
 
 #include "particle_definitions.h"
-#include "Asset/asset_definitions.h"
 #include "Scene/Objects/bounding_box.h"
 
 /*
@@ -58,8 +57,8 @@ public:
 
     const std::string& get_name() const { return m_name; }
 
-    TextureAssetRef get_texture() const { return m_texture; }
-    void set_texture(TextureAssetRef texture) { m_texture = std::move(texture); }
+    TextureRef get_texture() const { return m_texture; }
+    void set_texture(TextureRef texture) { m_texture = std::move(texture); }
 
     bool is_enabled() const { return m_enabled; }
     void set_enabled(bool enabled) { m_enabled = enabled; }
@@ -105,7 +104,7 @@ private:
     // State
     std::string m_name;
     ParticleEmitterConfig m_config;
-    TextureAssetRef m_texture;
+    TextureRef m_texture;
     float m_spawn_accumulator = 0.0f;
     bool m_enabled = true;
 

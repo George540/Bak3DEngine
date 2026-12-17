@@ -29,12 +29,17 @@ THE SOFTWARE.
 #include <ranges>
 
 #include "imgui_b3d_extensions.h"
-#include "Asset/model.h"
-#include "Asset/resource_manager.h"
-#include "Core/logger.h"
+
+#include "Asset/asset_manager.h"
+#include "Asset/asset_uploader.h"
+#include "Asset/file_loader.h"
+
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
+#include "Renderer/Resources/texture.h"
+
 #include "Scene/scene.h"
 #include "Scene/scene_manager.h"
-#include "Scene/Objects/advanced_particle_system.h"
 #include "Scene/Objects/Particle/particle_system.h"
 
 using namespace std;
@@ -43,8 +48,6 @@ namespace
 {
     constexpr ImVec2 IMAGE_BUTTON_PROPERTY_SIZE = ImVec2(50.0f, 50.0f);
     constexpr ImVec2 POPUP_SIZE = ImVec2(200, 300);
-
-    unordered_map<aiTextureType, string> m_pending_texture_selections;
 
     vector<string> m_light_type_items = { };
 
@@ -81,7 +84,7 @@ namespace
         bool open_requested;
         if (has_selection)
         {
-            const ImTextureID preview_id = ImGuiB3D::GetAssetPreviewTextureId(resource_map.get(*selected_name).ref()->asset);
+            const ImTextureID preview_id = ImGuiB3D::GetAssetPreviewTextureId(resource_map.get(*selected_name).ref()->resource);
             open_requested = ImGuiB3D::PropertyImageButton(label, tooltip_desc, preview_id, IMAGE_BUTTON_PROPERTY_SIZE, ImVec2(0, 1), ImVec2(1, 0));
         }
         else
@@ -134,88 +137,113 @@ namespace
         return label;
     }
 
-    void draw_material_property(MaterialAsset& material, const MaterialProperty& property)
+    bool draw_material_property(MaterialAssetRef& material, const MaterialProperty& property)
     {
         const string label = make_label(property.name);
         const char* property_label = label.c_str();
-        const string& property_name = property.name;
-        const MaterialPropertyDisplayType display = property.display_type;
+        const string& n = property.name;
 
-        switch (display)
+        switch (const MaterialPropertyDisplayType display = property.display_type)
         {
             case MaterialPropertyDisplayType::Default: break;
             case MaterialPropertyDisplayType::Bool:
             {
-                bool bool_value = material.get_bool(property_name);
-                if (ImGuiB3D::PropertyToggle(property_label, &bool_value)) material.set_bool(property_name, bool_value);
+                bool v = material->get_bool(n);
+                if (ImGuiB3D::PropertyToggle(property_label, &v))
+                {
+                    material->set_bool(n, v);
+                    return true;
+                }
                 break;
             }
             case MaterialPropertyDisplayType::Float:
             {
-                float float_value = material.get_float(property_name);
-                if (ImGuiB3D::PropertyDragFloat(property_label, &float_value, 0.01f)) material.set_float(property_name, float_value);
+                float v = material->get_float(n);
+                if (ImGuiB3D::PropertyDragFloat(property_label, &v, 0.01f))
+                {
+                    material->set_float(n, v);
+                    return true;
+                }
                 break;
             }
             case MaterialPropertyDisplayType::Vec3:
             case MaterialPropertyDisplayType::Transform3:
             {
-                glm::vec3 transform3_Value = material.get_vec3(property_name);
-                if (ImGuiB3D::PropertyDragFloat3(property_label, &transform3_Value, 0.01f, 0.0f, 0.0f, "%.3f", nullptr, display == MaterialPropertyDisplayType::Transform3)) material.set_vec3(property_name, transform3_Value);
+                glm::vec3 v = material->get_vec3(n);
+                if (ImGuiB3D::PropertyDragFloat3(property_label, &v, 0.01f, 0.0f, 0.0f, "%.3f", nullptr, display == MaterialPropertyDisplayType::Transform3))
+                {
+                    material->set_vec3(n, v);
+                    return true;
+                }
                 break;
             }
             case MaterialPropertyDisplayType::Color3:
             {
-                glm::vec3 color3_value = material.get_vec3(property_name);
-                if (ImGuiB3D::ColorPicker3(property_label, &color3_value)) material.set_vec3(property_name, color3_value);
+                glm::vec3 v = material->get_vec3(n);
+                if (ImGuiB3D::ColorPicker3(property_label, &v))
+                {
+                    material->set_vec3(n, v);
+                    return true;
+                }
                 break;
             }
             case MaterialPropertyDisplayType::Color4:
             {
-                glm::vec4 color4_value = material.get_vec4(property_name);
-                if (ImGuiB3D::ColorPicker4(property_label, &color4_value)) material.set_vec4(property_name, color4_value);
+                glm::vec4 v = material->get_vec4(n);
+                if (ImGuiB3D::ColorPicker4(property_label, &v))
+                {
+                    material->set_vec4(n, v);
+                    return true;
+                }
                 break;
             }
             case MaterialPropertyDisplayType::Channels:
             {
-                glm::vec4 channels_values = material.get_vec4(property_name);
-                const auto& labels = CHANNEL_LABELS.at(property_name);
+                glm::vec4 v = material->get_vec4(n);
+                const auto& labels = CHANNEL_LABELS.at(n);
                 bool changed = false;
                 for (int i = 0; i < 4; ++i)
                 {
-                    changed |= ImGuiB3D::PropertyDragFloat(labels[i], &channels_values[i], i == 3 ? 0.5f : 0.01f, 0.0f, FLT_MAX);
+                    changed |= ImGuiB3D::PropertyDragFloat(labels[i], &v[i], i == 3 ? 0.5f : 0.01f, 0.0f, FLT_MAX);
                 }
                 if (changed)
                 {
-                    material.set_vec4(property_name, channels_values);
+                    material->set_vec4(n, v);
+                    return true;
                 }
                 break;
             }
             case MaterialPropertyDisplayType::Texture:
             {
-                string texture_name = material.has_texture_of_type(property.texture_slot) ? material.get_texture_by_type(property.texture_slot) : "";
-                if (draw_property_button_selection_item(&texture_name, property_label, nullptr, ResourceManager::Textures, "Texture Selection", nullptr, true))
+                string texture_name = material->has_texture_of_type(property.texture_slot) ? material->get_texture_by_type(property.texture_slot) : "";
+                if (draw_property_button_selection_item(&texture_name, property_label, nullptr, AssetManager::Textures, "Texture Selection", nullptr, true))
                 {
                     if (texture_name.empty())
                     {
-                        material.remove_texture_by_type(property.texture_slot);
+                        material->remove_texture_by_type(property.texture_slot);
                     }
                     else
                     {
-                        material.set_texture_by_type(property.texture_slot, texture_name);
+                        material->set_texture_by_type(property.texture_slot, texture_name);
                     }
+                    return true;
                 }
                 break;
             }
             case MaterialPropertyDisplayType::Cubemap:
             {
-                string key = material.has_texture_of_type(property.texture_slot) ? FileLoader::get_name_from_filename(material.get_texture_by_type(property.texture_slot)) : "";
-                if (draw_property_button_selection_item(&key, property_label, nullptr, ResourceManager::Cubemaps, "Cubemap Selection"))
+                string key = material->has_texture_of_type(property.texture_slot) ? FileLoader::get_name_from_filename(material->get_texture_by_type(property.texture_slot)) : "";
+                if (draw_property_button_selection_item(&key, property_label, nullptr, AssetManager::Cubemaps, "Cubemap Selection"))
                 {
-                    material.set_texture_by_type(property.texture_slot, key);
+                    material->set_texture_by_type(property.texture_slot, key);
+                    return true;
                 }
                 break;
             }
+        default:
+            break;
         }
+        return false;
     }
 }
 
@@ -269,7 +297,11 @@ void Details::draw_object()
             if (selected_renderable->get_object_type() == SceneObjectType::Mesh && selected_renderable->has_material())
             {
                 ImGuiB3D::SeparatorWithSpacing();
-                draw_material_section(selected_renderable->get_material());
+                const string material_key = RenderResources::Materials.find_name(selected_renderable->get_material().operator->());
+                if (AssetManager::Materials.contains(material_key))
+                {
+                    draw_material_section(material_key);
+                }
             }
 
             if (selected_renderable->get_object_type() == SceneObjectType::Light)
@@ -384,17 +416,19 @@ void Details::draw_renderable_object_section(RenderableObject* selected_renderab
         if (selected_renderable->get_object_type() == SceneObjectType::Mesh)
         {
             // Material
-            string material_name = selected_renderable->has_material() ? ResourceManager::Materials.find_name(selected_renderable->get_material().operator->()) : "";
-            if (draw_property_button_selection_item(&material_name, "Material", "Select the material used to render this object.", ResourceManager::Materials, "Material Selection"))
+            string material_name = selected_renderable->has_material() ? RenderResources::Materials.find_name(selected_renderable->get_material().operator->()) : "";
+            if (draw_property_button_selection_item(&material_name, "Material", "Select the material used to render this object.", AssetManager::Materials, "Material Selection")
+                && RenderResources::Materials.contains(material_name))
             {
-                selected_renderable->set_material(ResourceManager::get_material(material_name));
+                selected_renderable->set_material(RenderResources::get_material(material_name));
             }
 
             // Mesh (MeshData only; hides Grid/Quad layouts)
-            string mesh_name = selected_renderable->has_mesh() ? ResourceManager::Meshes.find_name(selected_renderable->get_mesh().operator->()) : "";
-            if (draw_property_button_selection_item(&mesh_name, "Mesh", "Select the mesh geometry of this object.", ResourceManager::Meshes, "Mesh Selection", [](const Asset* asset) { return dynamic_cast<const MeshData*>(asset) != nullptr; }))
+            string mesh_name = selected_renderable->has_mesh() ? RenderResources::Meshes.find_name(selected_renderable->get_mesh().operator->()) : "";
+            if (draw_property_button_selection_item(&mesh_name, "Mesh", "Select the mesh geometry of this object.", AssetManager::Meshes, "Mesh Selection")
+                && RenderResources::Meshes.contains(mesh_name))
             {
-                selected_renderable->set_mesh(ResourceManager::get_mesh(mesh_name));
+                selected_renderable->set_mesh(RenderResources::get_mesh(mesh_name));
             }
         }
         else
@@ -754,11 +788,11 @@ void Details::draw_particle_emitter_section(ParticleEmitter& emitter)
             ImGui::EndDisabled();
 
             // Sprite
-            string selected_sprite_name =  emitter.get_texture() ? emitter.get_texture()->get_file_name() : "particle_default.png";
-
-            draw_property_button_selection_item(&selected_sprite_name, "Sprite", "Select particle sprite for current emitter.", ResourceManager::Textures, "Sprite Selection");
-
-            emitter.set_texture(ResourceManager::get_texture(selected_sprite_name));
+            string selected_sprite_name = emitter.get_texture().is_valid() ? emitter.get_texture()->get_object_name() : "particle_default.png"; // GPU Texture2D has no file name
+            
+            draw_property_button_selection_item(&selected_sprite_name, "Sprite", "Select particle sprite for current emitter.", AssetManager::Textures, "Sprite Selection");
+            
+            emitter.set_texture(RenderResources::get_texture(selected_sprite_name));
 
             ImGui::TreePop();
         }
@@ -779,9 +813,11 @@ void Details::draw_particle_emitter_section(ParticleEmitter& emitter)
     }
 }
 
-void Details::draw_material_section(const MaterialAssetRef& material)
+void Details::draw_material_section(const string& material_key)
 {
-    if (!material)
+    string key = material_key;
+    MaterialAssetRef material = AssetManager::Materials.get(key);
+    if (!material.is_valid())
     {
         return;
     }
@@ -792,17 +828,15 @@ void Details::draw_material_section(const MaterialAssetRef& material)
         ImGui::PushID(material.operator->());
         ImGui::BeginDisabled(material->is_default());
 
-        const string material_key = ResourceManager::Materials.find_name(material.operator->());
-        string name = material_key;
-        ImGui::BeginDisabled(material_key.empty());
-        if (ImGuiB3D::PropertyInputField("Name", &name, "Material file name. Press Enter to rename the file on disk.") && name != material_key)
+        string name = key;
+        if (ImGuiB3D::PropertyInputField("Name", &name, "Material file name. Press Enter to rename the file on disk.") && name != key)
         {
-            ResourceManager::rename_material(material_key, name);
+            if (AssetUploader::rename_material(key, name)) { key = name; }   // renames file + asset map + GPU map
         }
-        ImGui::EndDisabled();
 
         ImGuiB3D::SeparatorWithSpacing(1);
 
+        bool changed = false;
         for (const MaterialProperty& property : material->get_properties())
         {
             if (property.is_hidden)
@@ -810,8 +844,14 @@ void Details::draw_material_section(const MaterialAssetRef& material)
                 continue;
             }
             ImGui::PushID(property.name.c_str());
-            draw_material_property(*material, property);
+
+            changed |= draw_material_property(material, property);
+
             ImGui::PopID();
+        }
+        if (changed)
+        {
+            AssetUploader::upload_material(key);
         }
 
         ImGuiB3D::SeparatorWithSpacing();

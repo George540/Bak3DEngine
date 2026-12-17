@@ -28,19 +28,19 @@ THE SOFTWARE.
 
 #include <glm/gtc/packing.hpp>
 
-#include "Asset/mesh_data.h"
-#include "Asset/resource_manager.h"
 #include "Renderer/light_renderer.h"
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
 #include "Scene/scene.h"
 #include "Scene/scene_manager.h"
 
 using namespace std;
 
-RenderableObject::RenderableObject(const MaterialAssetRef& material, const glm::vec3 position, const std::string& name, const bool is_editor_only)
+RenderableObject::RenderableObject(const MaterialRef& material, const glm::vec3 position, const std::string& name, const bool is_editor_only)
 	: SceneObject(position, move(name), is_editor_only)
 {
 	// Make sure that the default material is used as a fallback
-	m_material_slot = make_material_slot(material ? material : ResourceManager::get_material("default_material"));
+	m_material_slot = make_material_slot(material ? material : RenderResources::get_material("default_material"));
 	m_mesh_slot = make_mesh_slot();
 
 	update_self_and_children();
@@ -96,7 +96,7 @@ void InstancedRenderableObject::upload_instance_data() const
 	m_is_dirty = false;
 }
 
-InstancedRenderableObject::InstancedRenderableObject(const MaterialAssetRef& material, const glm::vec3 position, const string& name)
+InstancedRenderableObject::InstancedRenderableObject(const MaterialRef& material, const glm::vec3 position, const string& name)
 	: RenderableObject(material, position, name) {}
 
 InstancedRenderableObject::~InstancedRenderableObject()

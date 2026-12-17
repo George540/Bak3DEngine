@@ -28,30 +28,22 @@ THE SOFTWARE.
 #include <glm/fwd.hpp>
 #include <string>
 
-#include "asset.h"
-#include "Core/global_definitions.h"
+#include "Common/resource_data.h"
+#include "Renderer/renderer_resource.h"
 
-/*
- * Shader class used to load shader files and building them to be used in the engine.
- * Contains setters for uniforms and other file storing data.
+/**
+ * Shader class used to generate shaders from files and building them to be used in the Renderer.
+ * Contains setters for uniforms.
  */
-class Shader : public Asset
+class Shader : public RenderResource
 {
-private:
-	void build();
-
-	ShaderStageMap m_stages;
-
-	bool m_compiled;
 public:
 	// Constructor
-	Shader();
-	Shader(ShaderStageMap stages, std::string name);
-	Shader(const Shader& other_shader);
-	~Shader() override;
+	explicit Shader(const ShaderDescriptor& desc);
+	~Shader() override; 
 
 	// Core functions
-	[[nodiscard]] bool is_shader_compiled() const { return m_compiled; }
+	bool is_shader_compiled() const { return m_compiled; }
 	void use() const;
 	void unuse() const;
 
@@ -81,4 +73,10 @@ public:
 	void set_vec4_array(const std::string& name, const glm::vec4* values, GLsizei count) const;
 	void set_mat3_array(const std::string& name, const glm::mat3* values, GLsizei count) const;
 	void set_mat4_array(const std::string& name, const glm::mat4* values, GLsizei count) const;
+
+private:
+	void build(const ShaderDescriptor& descriptor);
+	GLuint m_program_id = 0;
+	bool m_compiled = false;
+	bool m_has_compute = false;
 };

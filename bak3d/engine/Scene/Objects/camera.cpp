@@ -28,16 +28,17 @@ THE SOFTWARE.
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtx/norm.hpp>
+#include <glm/gtc/type_ptr.hpp>
 
 #include "camera.h"
 
-#include <glm/gtc/matrix_access.hpp>
-#include <glm/gtc/type_ptr.hpp>
-
-#include "Asset/mesh_data.h"
-#include "Asset/resource_manager.h"
-#include "Core/logger.h"
+#include "Common/logger.h"
 #include "Input/event_manager.h"
+
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/mesh_data.h"
+#include "Renderer/Resources/texture.h"
+
 #include "Scene/scene_manager.h"
 
 using namespace std;
@@ -51,13 +52,13 @@ namespace
 }
 
 Camera::Camera(glm::vec3 position, bool is_editor_camera)
-	: RenderableObject(ResourceManager::get_material("light_icon"), position, is_editor_camera ? "EditorCamera" : "Camera", is_editor_camera)
+	: RenderableObject(RenderResources::get_material("light_icon"), position, is_editor_camera ? "EditorCamera" : "Camera", is_editor_camera)
 {
 	object_type = SceneObjectType::Camera;
 	transform.set_local_euler_rotation(glm::vec3(-20.0f, 45.0f, 0.0f));
 
-	m_mesh_slot = make_mesh_slot(ResourceManager::get_mesh("Quad"));
-	m_sprite_texture = ResourceManager::get_texture("camera_icon.png");
+	m_mesh_slot = make_mesh_slot(RenderResources::get_mesh("Quad"));
+	m_sprite_texture = RenderResources::get_texture("camera_icon.png");
 
 	m_camera_id = m_camera_num++;
 
@@ -97,8 +98,8 @@ void Camera::draw() const
 
 void Camera::draw_debug_geometry() const
 {
-	const MaterialAssetRef material = ResourceManager::get_material("line");
-	const MeshAssetRef mesh = ResourceManager::get_mesh("FrustumDebug");
+	const MaterialRef material = RenderResources::get_material("line");
+	const MeshRef mesh = RenderResources::get_mesh("FrustumDebug");
 	if (!material || !mesh)
 	{
 		return;

@@ -45,10 +45,10 @@ struct ResourceRef
     bool is_valid() const { return resource != nullptr; }
 
     // Replace the object. Every handle sharing this holder sees the new one immediately.
-    void swap(T* new_asset)
+    void swap(T* new_resource)
     {
         delete resource;
-        resource = new_asset;
+        resource = new_resource;
     }
 };
 
@@ -71,8 +71,8 @@ public:
     SharedResourceRef& operator=(SharedResourceRef&& other) noexcept { if (this != &other) m_ref = std::move(other.m_ref); return *this; }
     SharedResourceRef& operator=(std::nullptr_t) { m_ref = nullptr; return *this; }
 
-    T* operator->() const { return m_ref->asset; } // Check with is_valid() when used to dereference
-    T& operator*() const { return *m_ref->asset; }
+    T* operator->() const { return m_ref->resource; } // Check with is_valid() when used to dereference
+    T& operator*() const { return *m_ref->resource; }
     explicit operator bool() const { return m_ref && m_ref->is_valid(); }
 
     bool is_valid() const { return m_ref && m_ref->is_valid(); }

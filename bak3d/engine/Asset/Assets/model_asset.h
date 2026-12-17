@@ -67,5 +67,7 @@ private:
 
     std::unique_ptr<ModelNode> m_root_node;
     std::string m_default_material_name;
-    uint32_t m_num_vertices = 0, m_num_edges = 0, m_num_faces = 0;
+    uint32_t m_num_vertices = 0;
+    uint32_t m_num_edges = 0;
+    uint32_t m_num_faces = 0;
 };

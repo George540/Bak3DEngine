@@ -28,9 +28,13 @@ THE SOFTWARE.
 #include <string>
 #include <vector>
 
+#include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
+
 #include "Asset/asset.h"
-#include "Asset/resource_map.h"
-#include "Asset/texture.h"
+#include "Asset/Assets/texture_asset.h"
+
+#include "Common/resource_map.h"
 
 constexpr static float B3D_DEFAULT_TOOL_TIP_WIDTH = 500.0f;
 constexpr static float B3D_DEFAULT_BUTTON_LIGHTEN_BOOST = 0.25f;
@@ -162,14 +166,14 @@ public:
                     }
 
                     // Skip if resource is null
-                    const Asset* asset = asset_ref.ref()->asset;
+                    const Asset* asset = asset_ref.ref()->resource;
                     if (!asset)
                     {
                         continue;
                     }
 
                     // Skip if resource is an editor-related texture that is unusable
-                    if (const auto* texture = dynamic_cast<const Texture2D*>(asset); texture && texture->is_editor_texture())
+                    if (const auto* texture = dynamic_cast<const TextureAsset*>(asset); texture && texture->is_editor_texture())
                     {
                         continue;
                     }

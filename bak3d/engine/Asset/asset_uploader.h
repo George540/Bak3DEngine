@@ -21,44 +21,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 =========================================================================== */
-
 #pragma once
 
-#include "Objects/mesh.h"
+#include <string>
 
-/*
- * Struct that holds minimal vertex data for building a mesh object
- */
-struct MeshGeometry
-{
-    std::vector<Vertex> vertices;
-    std::vector<GLuint> indices;
-};
+#include "asset_manager.h"
+#include "Renderer/renderer_resources.h"
 
-/*
- * Struct that holds only vertex and index data for a primitive
- */
-struct MeshGeometryPrimitive
-{
-    std::vector<glm::vec3> vertices;
-    std::vector<GLuint> indices;
-};
-
-/*
- * Mesh factory utility class for generating primitives and subsequently more complex shapes
- */
-class MeshFactory
+class AssetUploader
 {
 public:
-    static MeshGeometry build_cube_geometry();
-    static MeshGeometry build_plane_geometry(int subdivisions = 1);
-    static MeshGeometry build_sphere_geometry(int rings = 16, int segments = 32);
-    static MeshGeometry build_cylinder_geometry(int segments = 16);
-    static MeshGeometry build_torus_geometry(int major_segments = 16, int minor_segments = 8, float minor_radius = 0.25f);
-
-    static MeshGeometryPrimitive build_line_geometry();
-    static MeshGeometryPrimitive build_line_circle_geometry();
-    static MeshGeometryPrimitive build_line_cone_geometry();
-
-    static MeshGeometryPrimitive build_line_frustum_geometry();
+    static void upload_all();
+    static void upload_shaders();
+    static void upload_material(const std::string& key_name);
+    static void reload_shaders();
+    static bool rename_material(const std::string& old_key, const std::string& new_key);
 };

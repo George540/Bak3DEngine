@@ -24,11 +24,15 @@ THE SOFTWARE.
 
 #include "advanced_particle_system.h"
 
-#include "Asset/mesh_data.h"
-#include "Asset/resource_manager.h"
+#include "Asset/Assets/shader_asset.h"
+#include "Common/logger.h"
 #include "Input/event_manager.h"
+
 #include "Renderer/debug_scope.h"
 #include "Renderer/light_renderer.h"
+#include "Renderer/renderer_resources.h"
+#include "Renderer/Resources/shader.h"
+
 #include "Scene/scene_manager.h"
 
 using namespace std;
@@ -38,19 +42,19 @@ static constexpr GLuint PARTICLE_COMMAND_SLOT = 0; // single batch for now (expa
 static constexpr GLuint EMIT_WORK_GROUP_COUNT = (PARTICLE_INITIAL_COUNT + WORK_GROUP_LOCAL_SIZE - 1) / WORK_GROUP_LOCAL_SIZE;
 
 AdvancedParticleSystem::AdvancedParticleSystem(const glm::vec3 position, const std::string& name)
-    : RenderableObject(ResourceManager::get_material("particle_advanced"), position, name)
+    : RenderableObject(RenderResources::get_material("particle_advanced"), position, name)
 {
     object_type = SceneObjectType::AdvancedParticleSystem;
     m_vao = make_unique<VertexArray>();
     m_vao->bind();
     
-    m_emit_compute_shader = ResourceManager::get_shader("particle_advanced_emit");
+    m_emit_compute_shader = RenderResources::get_shader("particle_advanced_emit");
     if (!m_emit_compute_shader || !m_emit_compute_shader->is_shader_compiled())
     {
         B3D_LOG_ERROR("Emit compute shader missing or failed to compile.");
     }
 
-    m_simulate_compute_shader = ResourceManager::get_shader("particle_advanced_simulate");
+    m_simulate_compute_shader = RenderResources::get_shader("particle_advanced_simulate");
     if (!m_simulate_compute_shader || !m_simulate_compute_shader->is_shader_compiled())
     {
         B3D_LOG_ERROR("Simulate compute shader missing or failed to compile.");
@@ -83,7 +87,7 @@ void AdvancedParticleSystem::draw() const
         return;
     }
 
-    const ShaderAssetRef particle_shader = (*m_material_slot)->get_shader();
+    const ShaderRef particle_shader = (*m_material_slot)->get_shader();
     if (!particle_shader || !particle_shader->is_shader_compiled())
     {
         return;

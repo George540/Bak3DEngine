@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 #include <random>
 
-#include "Asset/resource_manager.h"
+#include "Renderer/renderer_resources.h"
 
 using namespace std;
 
@@ -48,7 +48,7 @@ ParticleEmitter::ParticleEmitter(const string& name, ParticleEmitterConfig confi
     resize_pool(m_config.max_particles);
     m_prev_max_particles = m_config.max_particles;
 
-    m_texture = ResourceManager::get_texture(m_config.texture_name);
+    m_texture = RenderResources::get_texture(m_config.texture_name);
 
     m_bounds = new BoundingBox();
 }
@@ -158,7 +158,7 @@ void ParticleEmitter::apply_config(const ParticleEmitterConfig& cfg)
     }
 
     // Reload texture if name changed
-    m_texture = ResourceManager::get_texture(m_config.texture_name);
+    m_texture = RenderResources::get_texture(m_config.texture_name);
 }
 
 void ParticleEmitter::resize_pool(int new_max)

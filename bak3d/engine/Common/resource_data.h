@@ -41,9 +41,9 @@ struct Vertex
     glm::vec3 tangent;
     glm::vec3 bitangent;
     glm::vec3 color;
-    bool useDiffuseTexture = true;
-    bool useSpecularTexture = true;
-    bool useNormalsTexture = true;
+    bool use_diffuse_texture = true;
+    bool use_specular_texture = true;
+    bool use_normals_texture = true;
     int m_BoneIDs[MAX_BONE_INFLUENCE];
     float m_Weights[MAX_BONE_INFLUENCE];
     bool operator<(const Vertex& other) const
@@ -87,7 +87,6 @@ struct Face
 {
     std::vector<uint32_t> indices;
 
-    // @TODO: Remove assimp references from Common module
     explicit Face(const aiFace& face)
     {
         for (unsigned int i = 0; i < face.mNumIndices; ++i)
@@ -104,10 +103,32 @@ struct Face
     }
 };
 
-enum class ShaderStage : uint8_t { Vertex, Geometry, Fragment, Compute, TessControl, TessEval };
-enum class TextureSlotType : uint8_t { None, Diffuse, Specular, Normal, Height, Displacement };
+enum class ShaderStage : uint8_t
+{
+    Vertex,
+    Geometry,
+    Fragment,
+    Compute,
+    TessControl,
+    TessEval
+};
 
-struct ShaderStageSource { std::string path; std::string source; };
+enum class TextureSlotType : uint8_t
+{
+    None,
+    Diffuse,
+    Specular,
+    Normal,
+    Height,
+    Displacement
+};
+
+struct ShaderStageSource
+{
+    std::string path;
+    std::string source;
+};
+
 using ShaderStageSources = std::unordered_map<ShaderStage, ShaderStageSource>;
 
 struct MaterialUniforms
@@ -158,8 +179,7 @@ struct MaterialDescriptor
     uint32_t source_id = 0;
     std::string shader_name;
     MaterialUniforms uniforms;
-    std::unordered_map<TextureSlotType,
-    std::string> textures;
+    std::unordered_map<TextureSlotType, std::string> textures;
 };
 
 struct MeshDescriptor

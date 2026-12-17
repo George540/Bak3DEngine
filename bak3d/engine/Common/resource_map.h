@@ -30,7 +30,6 @@ THE SOFTWARE.
 #include "shared_ref.h"
 
 #include "Core/global_settings.h"
-#include "Core/logger.h"
 
 /*
  * Generic class that stores resource type instances into a map.
@@ -77,7 +76,7 @@ public:
     {
         for (const auto& [name, ref] : m_map)
         {
-            if (ref.ref()->asset == asset)
+            if (ref.ref()->resource == asset)
             {
                 return name;
             }
@@ -111,8 +110,8 @@ public:
         const auto it = m_map.find(name);
         if (it != m_map.end())
         {
-            delete it->second->asset;
-            it->second->asset = nullptr;
+            delete it->second.ref()->resource;
+            it->second.ref()->resource = nullptr;
             m_map.erase(it);
         }
     }
@@ -121,8 +120,8 @@ public:
     {
         for (auto& [name, shared_ref] : m_map)
         {
-            delete shared_ref.ref()->asset;
-            shared_ref.ref()->asset = nullptr;
+            delete shared_ref.ref()->resource;
+            shared_ref.ref()->resource = nullptr;
         }
         m_map.clear();
     }

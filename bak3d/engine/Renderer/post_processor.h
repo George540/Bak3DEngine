@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 #pragma once
 
-#include "Asset/shader.h"
+#include "glad.h"
 
 /*
  * Post Processing Manager setup for different screen effects.

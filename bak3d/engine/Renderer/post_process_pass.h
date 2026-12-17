@@ -26,10 +26,9 @@ THE SOFTWARE.
 
 #include <glm/glm.hpp>
 
-#include "Buffers/buffer.h"
-#include "Asset/resource_manager.h"
-#include "Asset/shader.h"
+#include "renderer_resources.h"
 #include "Core/global_definitions.h"
+#include "Resources/shader.h"
 
 /*
  * Struct payload for general coloring post process settings
@@ -54,19 +53,19 @@ class PostProcessPass
 {
 public:
     PostProcessPass(std::string name, const std::string& shader_name)
-        : m_shader(ResourceManager::get_shader(shader_name)), m_name(std::move(name)) {}
+        : m_shader(RenderResources::get_shader(shader_name)), m_name(std::move(name)) {}
 
     virtual ~PostProcessPass() = default;
 
     virtual void process() = 0;
 
-    ShaderAssetRef get_shader() const { return m_shader; }
+    ShaderRef get_shader() const { return m_shader; }
     const std::string& get_name() const { return m_name; }
     bool is_enabled() const{ return m_is_enabled; }
 
     void set_enabled(const bool enabled) { m_is_enabled = enabled; }
 protected:
-    ShaderAssetRef m_shader;
+    ShaderRef m_shader;
     std::string m_name;
     bool m_is_enabled = false;
 };

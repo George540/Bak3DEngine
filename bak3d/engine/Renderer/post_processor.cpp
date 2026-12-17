@@ -26,12 +26,12 @@ THE SOFTWARE.
 
 #include "post_process_pass.h"
 #include "renderer.h"
+#include "renderer_resources.h"
 #include "Buffers/vertex_array.h"
 #include "Buffers/frame_buffer.h"
-#include "Asset/resource_manager.h"
+#include "Common/logger.h"
 #include "Core/global_settings.h"
-#include "Core/logger.h"
-#include "Input/event_manager.h"
+#include "Input/event_manager.h" //@TODO: Remove this and use RenderView's data for width/height instead
 
 using namespace std;
 
@@ -64,6 +64,8 @@ void PostProcessor::initialize()
 
 void PostProcessor::shutdown()
 {
+    RenderResources::shutdown();
+
     m_passes.clear();
 
     m_fbo_a.reset();
@@ -92,7 +94,7 @@ void PostProcessor::process_frame()
             continue;
         }
 
-        const ShaderAssetRef shader = pass->get_shader();
+        const ShaderRef shader = pass->get_shader();
 
         pong->bind();
         shader->use();

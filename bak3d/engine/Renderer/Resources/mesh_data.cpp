@@ -26,22 +26,27 @@ THE SOFTWARE.
 
 using namespace std;
 
-PrimitiveData::PrimitiveData(const string& name)
-    : Asset("", "") // No file data, since it is a transient resource (might add original model data)
+void PrimitiveData::draw() const
 {
-    m_object_name = name;
-
-    m_vao = new VertexArray();
     m_vao->bind();
+    glDrawElements(m_draw_mode, m_index_count, GL_UNSIGNED_INT, nullptr);
+    m_vao->unbind();
 }
 
-MeshData::MeshData(vector<Vertex> vertices, vector<GLuint> indices, const string& name)
-    : PrimitiveData(name), m_vertices(move(vertices)), m_indices(move(indices))
+void PrimitiveData::draw_instanced(const GLsizei instance_count) const
 {
-    if (!m_vertices.empty())
+    m_vao->bind();
+    glDrawElementsInstanced(m_draw_mode, m_index_count, GL_UNSIGNED_INT, nullptr, instance_count);
+    m_vao->unbind();
+}
+
+MeshData::MeshData(const MeshDescriptor& mesh_descriptor)
+    : PrimitiveData(mesh_descriptor.name, mesh_descriptor.source_id)
+{
+    if (!mesh_descriptor.vertices.empty())
     {
         glm::vec3 min_p(FLT_MAX), max_p(-FLT_MAX);
-        for (const Vertex& v : m_vertices)
+        for (const Vertex& v : mesh_descriptor.vertices)
         {
             min_p = glm::min(min_p, v.position);
             max_p = glm::max(max_p, v.position);
@@ -50,31 +55,31 @@ MeshData::MeshData(vector<Vertex> vertices, vector<GLuint> indices, const string
         m_sphere = BoundingSphere(m_aabb.get_center(), glm::length(m_aabb.get_extents()));
     }
 
-    m_vbo = new VertexBuffer(VERTEX_SIZE * m_vertices.size(), m_vertices.data());
-    m_ebo = new ElementBuffer(UINT_SIZE * m_indices.size(), m_indices.data());
+    m_vbo = make_unique<VertexBuffer>(sizeof(Vertex) * mesh_descriptor.vertices.size(), mesh_descriptor.vertices.data());
+    m_ebo = make_unique<ElementBuffer>(UINT_SIZE * mesh_descriptor.indices.size(), mesh_descriptor.indices.data());
 
     MeshData::bind_vertex_attributes();
 
     m_vao->unbind();
 
-    m_index_count = static_cast<GLsizei>(m_indices.size());
+    m_index_count = static_cast<GLsizei>(mesh_descriptor.indices.size());
 }
 
 void MeshData::bind_vertex_attributes() const
 {
-    m_vao->set_attrib_pointer(0, 3, GL_FLOAT, GL_FALSE, VERTEX_SIZE, nullptr);
-    m_vao->set_attrib_pointer(1, 3, GL_FLOAT, GL_FALSE, VERTEX_SIZE, reinterpret_cast<void*>(offsetof(Vertex, normal)));
-    m_vao->set_attrib_pointer(2, 2, GL_FLOAT, GL_FALSE, VERTEX_SIZE, reinterpret_cast<void*>(offsetof(Vertex, tex_coords)));
-    m_vao->set_attrib_pointer(3, 3, GL_FLOAT, GL_FALSE, VERTEX_SIZE, reinterpret_cast<void*>(offsetof(Vertex, tangent)));
-    m_vao->set_attrib_pointer(4, 3, GL_FLOAT, GL_FALSE, VERTEX_SIZE, reinterpret_cast<void*>(offsetof(Vertex, bitangent)));
-    m_vao->set_attrib_pointer(5, 4, GL_INT,   GL_FALSE, VERTEX_SIZE, reinterpret_cast<void*>(offsetof(Vertex, m_BoneIDs)));
-    m_vao->set_attrib_pointer(6, 4, GL_FLOAT, GL_FALSE, VERTEX_SIZE, reinterpret_cast<void*>(offsetof(Vertex, m_Weights)));
+    m_vao->set_attrib_pointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), nullptr);
+    m_vao->set_attrib_pointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, normal)));
+    m_vao->set_attrib_pointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, tex_coords)));
+    m_vao->set_attrib_pointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, tangent)));
+    m_vao->set_attrib_pointer(4, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, bitangent)));
+    m_vao->set_attrib_pointer(5, 4, GL_INT,   GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, m_BoneIDs)));
+    m_vao->set_attrib_pointer(6, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), reinterpret_cast<void*>(offsetof(Vertex, m_Weights)));
 }
 
 QuadData::QuadData() : PrimitiveData("Quad")
 {
-    m_vbo = new VertexBuffer(static_cast<GLsizei>(QUAD_VERTICES.size()) * VEC4_SIZE, QUAD_VERTICES.data());
-    m_ebo = new ElementBuffer(static_cast<GLsizei>(QUAD_INDICES.size()) * UINT_SIZE, QUAD_INDICES.data());
+    m_vbo = make_unique<VertexBuffer>(static_cast<GLsizei>(QUAD_VERTICES.size()) * VEC4_SIZE, QUAD_VERTICES.data());
+    m_ebo = make_unique<ElementBuffer>(static_cast<GLsizei>(QUAD_INDICES.size()) * UINT_SIZE, QUAD_INDICES.data());
 
     QuadData::bind_vertex_attributes();
     
@@ -91,8 +96,8 @@ void QuadData::bind_vertex_attributes() const
 
 LineData::LineData(const std::vector<glm::vec3>& vertices, const std::vector<GLuint>& indices, const std::string& name) : PrimitiveData(name)
 {
-    m_vbo = new VertexBuffer(VEC3_SIZE * vertices.size(), vertices.data());
-    m_ebo = new ElementBuffer(UINT_SIZE * indices.size(), indices.data());
+    m_vbo = make_unique<VertexBuffer>(VEC3_SIZE * vertices.size(), vertices.data());
+    m_ebo = make_unique<ElementBuffer>(UINT_SIZE * indices.size(), indices.data());
 
     LineData::bind_vertex_attributes();
 
@@ -139,8 +144,8 @@ GridData::GridData(const int num_of_elements, const float grid_size) : Primitive
         }
     }
 
-    m_vbo = new VertexBuffer(VEC3_SIZE * vertices.size(), vertices.data());
-    m_ebo = new ElementBuffer(UVEC4_SIZE * indices.size(), indices.data());
+    m_vbo = make_unique<VertexBuffer>(VEC3_SIZE * vertices.size(), vertices.data());
+    m_ebo = make_unique<ElementBuffer>(UVEC4_SIZE * indices.size(), indices.data());
 
     GridData::bind_vertex_attributes();
 
@@ -158,8 +163,8 @@ void GridData::bind_vertex_attributes() const
 
 BoundingBoxData::BoundingBoxData() : PrimitiveData("BoundingBox")
 {
-    m_vbo = new VertexBuffer(VEC3_SIZE * CUBE_VERTICES_WIREFRAME.size(), CUBE_VERTICES_WIREFRAME.data());
-    m_ebo = new ElementBuffer(UINT_SIZE * CUBE_INDICES_WIREFRAME.size(), CUBE_INDICES_WIREFRAME.data());
+    m_vbo = make_unique<VertexBuffer>(VEC3_SIZE * CUBE_VERTICES_WIREFRAME.size(), CUBE_VERTICES_WIREFRAME.data());
+    m_ebo = make_unique<ElementBuffer>(UINT_SIZE * CUBE_INDICES_WIREFRAME.size(), CUBE_INDICES_WIREFRAME.data());
 
     BoundingBoxData::bind_vertex_attributes();
 

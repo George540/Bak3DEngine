@@ -26,12 +26,14 @@ THE SOFTWARE.
 
 #include "axis.h"
 
-#include "Asset/mesh_data.h"
-#include "Core/global_definitions.h"
-#include "Core/logger.h"
+#include "Common/logger.h"
 
-Axis::Axis(MaterialAssetRef material) :
-	RenderableObject(material, glm::vec3(0.0f, 0.0f, 0.0f), "Axis")
+#include "Core/global_definitions.h"
+
+#include "Renderer/Resources/mesh_data.h"
+
+Axis::Axis(const MaterialRef& material)
+	: RenderableObject(material, glm::vec3(0.0f, 0.0f, 0.0f), "Axis")
 {
 	m_is_editor_only = true;
 	object_type = SceneObjectType::Debug;

@@ -26,11 +26,11 @@ THE SOFTWARE.
 
 #include "editor.h"
 #include "global_settings.h"
+#include "Asset/asset_manager.h"
 
 #include "Common/logger.h"
 
 #include "Asset/file_loader.h"
-#include "Asset/resource_manager.h"
 #include "Input/event_manager.h"
 #include "Input/renderdoc_manager.h"
 #include "Renderer/post_processor.h"
@@ -45,7 +45,7 @@ void Bak3DEngine::Initialize()
     GlobalSettings::initialize();
     EventManager::initialize();
     Renderer::initialize();
-    ResourceManager::initialize();
+    AssetManager::initialize();
     PostProcessor::initialize();
     Bak3DEditor::initialize();
     SceneManager::initialize();
@@ -80,7 +80,7 @@ void Bak3DEngine::Shutdown()
     Renderer::shutdown();
     Bak3DEditor::shutdown();
     PostProcessor::shutdown();
-    ResourceManager::shutdown();
+    AssetManager::shutdown();
     EventManager::shutdown();
     GlobalSettings::shutdown();
     FileLoader::shutdown();

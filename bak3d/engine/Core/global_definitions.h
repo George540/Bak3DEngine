@@ -25,12 +25,18 @@ THE SOFTWARE.
 #pragma once
 
 #include <array>
-#include <string_view>
 #include <vector>
 #include <variant>
 #include <assimp/mesh.h>
 
 #include <glad/glad.h>
+#include <glm/fwd.hpp>
+#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
+#include <glm/vec4.hpp>
+#include <glm/mat4x4.hpp> 
+
+#include "Renderer/renderer_resource.h"
 
 /*
  * ============================ ENGINE DEFINITIONS ==========================
@@ -40,8 +46,6 @@ THE SOFTWARE.
 
 constexpr static float EPSILON_CUSTOM = 0.00001f;
 
-constexpr static std::string_view B3D_LOG_FILE = "B3D_Logs.log";
-constexpr static int MAX_LOG_ENTRIES = 128;
 constexpr static float POST_PROCESS_COLORING_SLIDER_CLAMP = 10.0f;
 constexpr static int PREVIEW_THUMBNAIL_SIZE = 256;
 static constexpr float DEFAULT_CAMERA_FOV = 30.0f;
@@ -276,28 +280,28 @@ inline const char* get_shader_stage_name_file_extension(GLenum stage)
 /*
  * Additional indirection layer for referencing material, mesh and other resource data on different scene objects.
  */
-using MaterialSlot = std::shared_ptr<MaterialAssetRef>;
-using MeshSlot = std::shared_ptr<MeshAssetRef>;
+using MaterialSlot = std::shared_ptr<MaterialRef>;
+using MeshSlot = std::shared_ptr<MeshRef>;
 
 // Helper to create a slot preloaded with an asseted slot
-inline MaterialSlot make_material_slot(MaterialAssetRef mat)
+inline MaterialSlot make_material_slot(MaterialRef mat)
 {
-    return std::make_shared<MaterialAssetRef>(std::move(mat));
+    return std::make_shared<MaterialRef>(std::move(mat));
 }
 
 inline MaterialSlot make_material_slot()
 {
-    return std::make_shared<MaterialAssetRef>(nullptr);
+    return std::make_shared<MaterialRef>(nullptr);
 }
 
-inline MeshSlot make_mesh_slot(MeshAssetRef mesh)
+inline MeshSlot make_mesh_slot(MeshRef mesh)
 {
-    return std::make_shared<MeshAssetRef>(std::move(mesh));
+    return std::make_shared<MeshRef>(std::move(mesh));
 }
 
 inline MeshSlot make_mesh_slot()
 {
-    return std::make_shared<MeshAssetRef>(nullptr);
+    return std::make_shared<MeshRef>(nullptr);
 }
 
 // Unique cube vertices (8 total)

@@ -24,12 +24,20 @@ THE SOFTWARE.
 
 #include "renderer_pass.h"
 
+#include <filesystem>
+
 #include "debug_scope.h"
 #include "light_renderer.h"
 #include "post_processor.h"
-#include "renderer.h"
 #include "shadow_renderer.h"
-#include "Asset/resource_manager.h"
+#include "renderer.h"
+#include "renderer_resources.h"
+
+#include "Resources/material.h"
+#include "Resources/mesh_data.h"
+#include "Resources/shader.h"
+#include "Resources/texture.h"
+
 #include "Core/global_settings.h"
 #include "Scene/scene_manager.h"
 
@@ -37,12 +45,12 @@ namespace
 {
     bool is_deferred_tagged(const Mesh* mesh)
     {
-        const MaterialAssetRef& material = mesh->get_material();
+        const MaterialRef& material = mesh->get_material();
         if (!material)
         {
             return false;
         }
-        const ShaderAssetRef& shader = material->get_shader();
+        const ShaderRef& shader = material->get_shader();
         return shader && shader->get_object_name() == "gbuffer";
     }
 
@@ -54,7 +62,7 @@ namespace
 
     void update_debug_line_material()
     {
-        const MaterialAssetRef material = ResourceManager::get_material("line");
+        const MaterialRef material = RenderResources::get_material("line");
         const FrameBuffer* fbo = Renderer::get_main_frame_buffer();
         if (!material || !fbo)
         {
@@ -96,7 +104,7 @@ void RendererPasses::render_pass_deferred_lighting()
 {
     DebugScopeGroup scope("Deferred Lighting Pass");
 
-    const ShaderAssetRef shader = ResourceManager::get_shader("deferred_lit");
+    const ShaderRef shader = RenderResources::get_shader("deferred_lit");
     if (!shader || !shader->is_shader_compiled())
     {
         return;
@@ -247,7 +255,7 @@ void RendererPasses::render_pass_transparency()
     {
         DebugScopeGroup composite_scope("WBOIT Composite");
 
-        const ShaderAssetRef composite_shader = ResourceManager::get_shader("wboit_composite");
+        const ShaderRef composite_shader = RenderResources::get_shader("wboit_composite");
         if (!composite_shader || !composite_shader->is_shader_compiled())
         {
             return;
@@ -294,39 +302,35 @@ void RendererPasses::render_pass_skybox()
     }
 
     const SkyboxModeInfo& info = SkyboxModeInfos[mode_index];
-    if (!info.implemented || !ResourceManager::Materials.contains(info.material_name))
+    if (!info.implemented || !RenderResources::Materials.contains(info.material_name))
     {
         return;
     }
 
-    const MaterialAssetRef material = ResourceManager::get_material(info.material_name);
-    const MeshAssetRef cube = ResourceManager::get_mesh("Cube");
+    const MaterialRef material = RenderResources::get_material(info.material_name);
+    const MeshRef cube = RenderResources::get_mesh("Cube");
     if (!material || !cube || !material->get_shader() || !material->get_shader()->is_shader_compiled())
     {
         return;
     }
 
-    TextureAssetRef cubemap;
+    TextureRef cubemap;
     switch (static_cast<SkyboxMode>(mode_index))
     {
     case SkyboxMode::Cubemap:
     {
         const string cubemap_file_name = GlobalSettings::get_global_setting_value<string>(GlobalSettingOption::Skybox_Cubemap);
-        string cubemap_name = FileLoader::get_name_from_filename(cubemap_file_name);
-        if (!ResourceManager::Cubemaps.contains(cubemap_name))
+        string cubemap_name = filesystem::path(cubemap_file_name).stem().string();
+        if (!RenderResources::Cubemaps.contains(cubemap_name))
         {
-            if (cubemap_name.empty())
-            {
-                cubemap_name = material->get_texture_by_type(aiTextureType_DIFFUSE);
-            }
-            if (ResourceManager::Cubemaps.empty())
+            if (RenderResources::Cubemaps.empty())
             {
                 return;
             }
-            cubemap_name = ResourceManager::Cubemaps.all().begin()->first;
+            cubemap_name = RenderResources::Cubemaps.all().begin()->first;
             GlobalSettings::set_global_setting<string>(GlobalSettingOption::Skybox_Cubemap, cubemap_name);
         }
-        cubemap = ResourceManager::get_cubemap(cubemap_name);
+        cubemap = RenderResources::get_cubemap(cubemap_name);
         break;
     }
     default:
@@ -443,7 +447,7 @@ void RendererPasses::render_pass_debug_view()
 {
     DebugScopeGroup scope("Debug View Pass");
 
-    const ShaderAssetRef debug_view_shader = ResourceManager::get_shader("debug_view");
+    const ShaderRef debug_view_shader = RenderResources::get_shader("debug_view");
 
     if (!debug_view_shader || !debug_view_shader->is_shader_compiled())
     {
@@ -459,24 +463,24 @@ void RendererPasses::render_pass_debug_view()
     GLuint active_view_texture = 0;
     switch (view_mode)
     {
-    case DebugViewMode::GBuffer_Position:
-        active_view_texture = Renderer::get_gbuffer()->get_position_texture();
-        break;
-    case DebugViewMode::GBuffer_Albedo:
-    case DebugViewMode::GBuffer_Specular:
-        active_view_texture = Renderer::get_gbuffer()->get_albedo_spec_texture();
-        break;
-    case DebugViewMode::GBuffer_Normals:
-        active_view_texture = Renderer::get_gbuffer()->get_normals_texture();
-        break;
-    case DebugViewMode::Depth:
-        active_view_texture = Renderer::get_main_frame_buffer()->get_depth_texture();
-        break;
-    case DebugViewMode::ShadowMask:
-        active_view_texture = Renderer::get_gbuffer()->get_position_texture();
-        break;
-    default:
-        break;
+        case DebugViewMode::GBuffer_Position:
+            active_view_texture = Renderer::get_gbuffer()->get_position_texture();
+            break;
+        case DebugViewMode::GBuffer_Albedo:
+        case DebugViewMode::GBuffer_Specular:
+            active_view_texture = Renderer::get_gbuffer()->get_albedo_spec_texture();
+            break;
+        case DebugViewMode::GBuffer_Normals:
+            active_view_texture = Renderer::get_gbuffer()->get_normals_texture();
+            break;
+        case DebugViewMode::Depth:
+            active_view_texture = Renderer::get_main_frame_buffer()->get_depth_texture();
+            break;
+        case DebugViewMode::ShadowMask:
+            active_view_texture = Renderer::get_gbuffer()->get_position_texture();
+            break;
+        default:
+            break;
     }
 
     glActiveTexture(GL_TEXTURE0);
