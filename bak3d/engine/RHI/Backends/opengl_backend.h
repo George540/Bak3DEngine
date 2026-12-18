@@ -72,6 +72,24 @@ public:
     void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& desc) override;
     void set_uniform(std::uint64_t pipeline, const char* name, RHIUniformType type, const void* data, std::uint32_t count) override;
 
+    // Commands (Immediate for OpenGL)
+    void begin_render_pass(const RHIRenderPassDescriptor& render_pass_descriptor) override;
+    void end_render_pass() override;
+
+    void set_viewport(const RHIViewport& viewport) override;
+    void set_scissor(const RHIScissor& scissor) override;
+
+    void draw(RHITopology topology, std::uint32_t vertex_count, std::uint32_t first_vertex, std::uint32_t instance_count) override;
+    void draw_indexed(RHITopology topology, RHIIndexType index_type, std::uint32_t index_count, std::uint32_t first_index, std::int32_t base_vertex, std::uint32_t instance_count) override;
+    void draw_indirect(RHITopology topology, std::uint64_t argument_buffer, bool indexed, RHIIndexType index_type, std::uint64_t byte_offset) override;
+    void draw_multi_indirect(RHITopology topology, std::uint64_t argument_buffer, bool indexed, RHIIndexType index_type, std::uint32_t draw_count, std::uint32_t stride) override;
+
+    void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) override;
+    void dispatch_indirect(std::uint64_t argument_buffer, std::uint64_t byte_offset) override;
+
+    void copy_buffer(std::uint64_t source, std::uint64_t destination, std::uint64_t source_offset, std::uint64_t destination_offset, std::uint64_t size) override;
+    void copy_texture(std::uint64_t source, std::uint64_t destination, RHITextureDimension dimension, std::uint32_t width, std::uint32_t height) override;
+
 private:
     RHICapabilities m_capabilities;
 };

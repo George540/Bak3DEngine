@@ -177,6 +177,70 @@ enum class RHIUniformType : std::uint8_t
     Mat4
 };
 
+enum class RHIIndexType : std::uint8_t
+{
+    UInt16,
+    UInt32
+};
+
+enum class RHIClearFlags : std::uint8_t
+{
+    None = 0,
+    Color = 1,
+    Depth = 2,
+    Stencil = 4
+};
+
+inline RHIClearFlags operator|(const RHIClearFlags lhs, const RHIClearFlags rhs)
+{
+    return static_cast<RHIClearFlags>(static_cast<std::uint8_t>(lhs) | static_cast<std::uint8_t>(rhs));
+}
+
+inline bool has_clear_flag(const RHIClearFlags flags, const RHIClearFlags flag)
+{
+    return (static_cast<std::uint8_t>(flags) & static_cast<std::uint8_t>(flag)) != 0;
+}
+
+struct RHIViewport
+{
+    float x = 0.0f;
+    float y = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    float min_depth = 0.0f;
+    float max_depth = 1.0f;
+};
+
+struct RHIScissor
+{
+    std::int32_t x = 0;
+    std::int32_t y = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+
+struct RHIRenderPassDescriptor
+{
+    std::string debug_name;
+    std::uint64_t render_target = 0; // 0 represents the swapchain/back buffer.
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    RHIClearFlags clear_flags = RHIClearFlags::None;
+    std::uint32_t color_attachment_count = 1;
+    std::array<float, 4> clear_color { 0.0f, 0.0f, 0.0f, 1.0f };
+    float clear_depth = 1.0f;
+    std::uint32_t clear_stencil = 0;
+};
+
+// GPU argument-buffer layouts use fixed-width fields so they can be generated
+// by either CPU code or compute shaders on every backend.
+struct RHIDrawArraysIndirectCommand { std::uint32_t vertex_count = 0, instance_count = 1, first_vertex = 0, first_instance = 0; };
+struct RHIDrawIndexedIndirectCommand { std::uint32_t index_count = 0, instance_count = 1, first_index = 0; std::int32_t base_vertex = 0; std::uint32_t first_instance = 0; };
+struct RHIDispatchIndirectCommand { std::uint32_t groups_x = 1, groups_y = 1, groups_z = 1; };
+static_assert(sizeof(RHIDrawArraysIndirectCommand) == 16);
+static_assert(sizeof(RHIDrawIndexedIndirectCommand) == 20);
+static_assert(sizeof(RHIDispatchIndirectCommand) == 12);
+
 struct RHIPipelineDescriptor
 {
     std::string debug_name;
@@ -260,6 +324,21 @@ public:
     virtual void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& desc) = 0;
     virtual void set_uniform(std::uint64_t pipeline, const char* name, RHIUniformType type, const void* data, std::uint32_t count) = 0;
 
+    // Command operations;
+    // - Immediate backends execute here (ex: OpenGL)
+    // - Deferred backends record them (ex: Vulkan, D3D12)
+    virtual void begin_render_pass(const RHIRenderPassDescriptor& desc) = 0;
+    virtual void end_render_pass() = 0;
+    virtual void set_viewport(const RHIViewport& viewport) = 0;
+    virtual void set_scissor(const RHIScissor& scissor) = 0;
+    virtual void draw(RHITopology topology, std::uint32_t vertex_count, std::uint32_t first_vertex, std::uint32_t instance_count) = 0;
+    virtual void draw_indexed(RHITopology topology, RHIIndexType index_type, std::uint32_t index_count, std::uint32_t first_index, std::int32_t base_vertex, std::uint32_t instance_count) = 0;
+    virtual void draw_indirect(RHITopology topology, std::uint64_t argument_buffer, bool indexed, RHIIndexType index_type, std::uint64_t byte_offset) = 0;
+    virtual void draw_multi_indirect(RHITopology topology, std::uint64_t argument_buffer, bool indexed, RHIIndexType index_type, std::uint32_t draw_count, std::uint32_t stride) = 0;
+    virtual void dispatch(std::uint32_t groups_x, std::uint32_t groups_y, std::uint32_t groups_z) = 0;
+    virtual void dispatch_indirect(std::uint64_t argument_buffer, std::uint64_t byte_offset) = 0;
+    virtual void copy_buffer(std::uint64_t source, std::uint64_t destination, std::uint64_t source_offset, std::uint64_t destination_offset, std::uint64_t size) = 0;
+    virtual void copy_texture(std::uint64_t source, std::uint64_t destination, RHITextureDimension dimension, std::uint32_t width, std::uint32_t height) = 0;
 
     static void set_active(RHIBackend* backend) { s_active_backend = backend; };
     static RHIBackend& active() { if (!s_active_backend) { throw std::runtime_error("No active RHI backend."); } return *s_active_backend;};

@@ -175,6 +175,29 @@ namespace
         }
         return GL_LESS;
     }
+
+    GLenum to_gl_topology(const RHITopology topology)
+    {
+        switch (topology)
+        {
+            case RHITopology::Triangles: return GL_TRIANGLES;
+            case RHITopology::Lines: return GL_LINES;
+            case RHITopology::Points: return GL_POINTS;
+            case RHITopology::TriangleStrip: return GL_TRIANGLE_STRIP;
+            case RHITopology::LineStrip: return GL_LINE_STRIP;
+        }
+        return GL_TRIANGLES;
+    }
+
+    GLenum to_gl_index_type(const RHIIndexType type)
+    {
+        return type == RHIIndexType::UInt16 ? GL_UNSIGNED_SHORT : GL_UNSIGNED_INT;
+    }
+
+    std::size_t index_type_size(const RHIIndexType type)
+    {
+        return type == RHIIndexType::UInt16 ? sizeof(std::uint16_t) : sizeof(std::uint32_t);
+    }
 }
 
 bool OpenGLBackend::initialize(GLFWwindow* window)
@@ -597,4 +620,118 @@ void OpenGLBackend::set_uniform(const std::uint64_t pipeline, const char* name, 
         case RHIUniformType::Mat4:
             glProgramUniformMatrix4fv(program, location, count, GL_FALSE, static_cast<const GLfloat*>(data)); break;
     }
+}
+
+void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass_descriptor)
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, to_gl_handle(render_pass_descriptor.render_target));
+
+    if (render_pass_descriptor.width && render_pass_descriptor.height)
+    {
+        glViewport(0, 0, static_cast<GLsizei>(render_pass_descriptor.width), static_cast<GLsizei>(render_pass_descriptor.height));
+    }
+
+    glDisable(GL_SCISSOR_TEST);
+
+    if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Color))
+    {
+        for (std::uint32_t index = 0; index < render_pass_descriptor.color_attachment_count; ++index)
+        {
+            glClearBufferfv(GL_COLOR, static_cast<GLint>(index), render_pass_descriptor.clear_color.data());
+        }
+    }
+    if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Depth))
+    {
+        glClearBufferfv(GL_DEPTH, 0, &render_pass_descriptor.clear_depth);
+    }
+    if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Stencil))
+    {
+        const GLint stencil = static_cast<GLint>(render_pass_descriptor.clear_stencil);
+        glClearBufferiv(GL_STENCIL, 0, &stencil);
+    }
+}
+
+void OpenGLBackend::end_render_pass()
+{
+    // OpenGL has no explicit render-pass object. Restore scissor for the next pass.
+    glDisable(GL_SCISSOR_TEST);
+}
+
+void OpenGLBackend::set_viewport(const RHIViewport& viewport)
+{
+    glViewport(static_cast<GLint>(viewport.x), static_cast<GLint>(viewport.y), static_cast<GLsizei>(viewport.width), static_cast<GLsizei>(viewport.height));
+    glDepthRange(viewport.min_depth, viewport.max_depth);
+}
+
+void OpenGLBackend::set_scissor(const RHIScissor& scissor)
+{
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(scissor.x, scissor.y, static_cast<GLsizei>(scissor.width), static_cast<GLsizei>(scissor.height));
+}
+
+void OpenGLBackend::draw(const RHITopology topology, const std::uint32_t vertex_count, const std::uint32_t first_vertex, const std::uint32_t instance_count)
+{
+    glDrawArraysInstanced(to_gl_topology(topology), static_cast<GLint>(first_vertex), static_cast<GLsizei>(vertex_count), static_cast<GLsizei>(instance_count));
+}
+
+void OpenGLBackend::draw_indexed(const RHITopology topology, const RHIIndexType index_type, const std::uint32_t index_count, const std::uint32_t first_index, const std::int32_t base_vertex, const std::uint32_t instance_count)
+{
+    const auto byte_offset = static_cast<std::uintptr_t>(first_index) * index_type_size(index_type);
+    glDrawElementsInstancedBaseVertex(to_gl_topology(topology), static_cast<GLsizei>(index_count), to_gl_index_type(index_type), reinterpret_cast<const void*>(byte_offset), static_cast<GLsizei>(instance_count), base_vertex);
+}
+
+void OpenGLBackend::draw_indirect(const RHITopology topology, const std::uint64_t argument_buffer, const bool indexed, const RHIIndexType index_type, const std::uint64_t byte_offset)
+{
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, to_gl_handle(argument_buffer));
+
+    const auto* offset = reinterpret_cast<const void*>(static_cast<std::uintptr_t>(byte_offset));
+    if (indexed)
+    {
+        glDrawElementsIndirect(to_gl_topology(topology), to_gl_index_type(index_type), offset);
+    }
+    else
+    {
+        glDrawArraysIndirect(to_gl_topology(topology), offset);
+    }
+}
+
+void OpenGLBackend::draw_multi_indirect(const RHITopology topology, const std::uint64_t argument_buffer, const bool indexed, const RHIIndexType index_type, const std::uint32_t draw_count, const std::uint32_t stride)
+{
+    glBindBuffer(GL_DRAW_INDIRECT_BUFFER, to_gl_handle(argument_buffer));
+
+    if (indexed)
+    {
+        glMultiDrawElementsIndirect(to_gl_topology(topology), to_gl_index_type(index_type), nullptr, static_cast<GLsizei>(draw_count), static_cast<GLsizei>(stride));
+    }
+    else
+    {
+        glMultiDrawArraysIndirect(to_gl_topology(topology), nullptr, static_cast<GLsizei>(draw_count), static_cast<GLsizei>(stride));
+    }
+}
+
+void OpenGLBackend::dispatch(const std::uint32_t groups_x, const std::uint32_t groups_y, const std::uint32_t groups_z)
+{
+    glDispatchCompute(groups_x, groups_y, groups_z);
+}
+
+void OpenGLBackend::dispatch_indirect(const std::uint64_t argument_buffer, const std::uint64_t byte_offset)
+{
+    glBindBuffer(GL_DISPATCH_INDIRECT_BUFFER, to_gl_handle(argument_buffer));
+    glDispatchComputeIndirect(static_cast<GLintptr>(byte_offset));
+}
+
+void OpenGLBackend::copy_buffer(const std::uint64_t source, const std::uint64_t destination, const std::uint64_t source_offset, const std::uint64_t destination_offset, const std::uint64_t size)
+{
+    glBindBuffer(GL_COPY_READ_BUFFER, to_gl_handle(source));
+    glBindBuffer(GL_COPY_WRITE_BUFFER, to_gl_handle(destination));
+    glCopyBufferSubData(GL_COPY_READ_BUFFER, GL_COPY_WRITE_BUFFER, static_cast<GLintptr>(source_offset), static_cast<GLintptr>(destination_offset), static_cast<GLsizeiptr>(size));
+}
+
+void OpenGLBackend::copy_texture(const std::uint64_t source, const std::uint64_t destination, const RHITextureDimension dimension, const std::uint32_t width, const std::uint32_t height)
+{
+    const GLenum target = to_gl_texture_target(dimension);
+    const GLsizei depth = dimension == RHITextureDimension::Cube ? 6 : 1;
+    glCopyImageSubData(to_gl_handle(source), target, 0, 0, 0, 0,
+        to_gl_handle(destination), target, 0, 0, 0, 0,
+        static_cast<GLsizei>(width), static_cast<GLsizei>(height), depth);
 }
