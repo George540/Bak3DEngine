@@ -22,22 +22,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 =========================================================================== */
 
-#include "rhi_backend.h"
+#pragma once
 
-#include <stdexcept>
+#include <cstdint>
 
-RHIBackend* RHIBackend::s_active_backend = nullptr;
+#include "RHI/Backends/rhi_backend.h"
 
-void RHIBackend::set_active(RHIBackend* backend)
+namespace RHI
 {
-    s_active_backend = backend;
-}
-
-RHIBackend& RHIBackend::active()
-{
-    if (!s_active_backend)
+    /**
+     * Holds the rules for reading texture data in a shader
+     */
+    class RHISampler
     {
-        throw std::runtime_error("No active RHI backend.");
-    }
-    return *s_active_backend;
+    public:
+        explicit RHISampler(const RHISamplerDescriptor& sampler_descriptor, const char* debug_name = nullptr);
+        ~RHISampler();
+        RHISampler(const RHISampler&) = delete;
+        RHISampler& operator=(const RHISampler&) = delete;
+        RHISampler(RHISampler&& other) noexcept;
+        RHISampler& operator=(RHISampler&& other) noexcept;
+
+        void bind(std::uint32_t slot) const;
+        std::uint64_t get_handle() const { return m_handle; }
+
+    private:
+        void reset();
+        std::uint64_t m_handle = 0;
+    };
 }

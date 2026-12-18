@@ -29,11 +29,13 @@ THE SOFTWARE.
 class OpenGLBackend final : public RHIBackend
 {
 public:
-    RHIBackendType get_type() const override { return RHIBackendType::OpenGL; }
     bool initialize(GLFWwindow* window) override;
     void shutdown() override;
+
+    RHIBackendType get_type() const override { return RHIBackendType::OpenGL; }
     const RHICapabilities& get_capabilities() const override { return m_capabilities; }
 
+    // Buffers
     std::uint64_t create_buffer(RHIBufferTarget target, std::size_t size, const void* data, RHIBufferUsage usage, const char* debug_name) override;
     void destroy_buffer(std::uint64_t handle) override;
     void bind_buffer(std::uint64_t handle, RHIBufferTarget target) override;
@@ -45,6 +47,17 @@ public:
     bool write_atomic_counter(std::uint64_t handle, std::uint32_t value) override;
     bool read_atomic_counter(std::uint64_t handle, std::uint32_t& value) override;
     void insert_barrier(RHIBarrier barrier) override;
+
+    // Textures
+    std::uint64_t create_texture(const RHITextureDescriptor& desc) override;
+    void destroy_texture(std::uint64_t handle) override;
+    void bind_texture(std::uint64_t handle, RHITextureDimension dimension, std::uint32_t slot) override;
+    void unbind_texture(RHITextureDimension dimension, std::uint32_t slot) override;
+
+    // Samplers
+    std::uint64_t create_sampler(const RHISamplerDescriptor& desc, const char* debug_name) override;
+    void destroy_sampler(std::uint64_t handle) override;
+    void bind_sampler(std::uint64_t handle, std::uint32_t slot) override;
 
 private:
     RHICapabilities m_capabilities;

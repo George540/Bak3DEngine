@@ -99,6 +99,52 @@ namespace
     }
 }
 
+GLenum to_gl_texture_target(const RHITextureDimension dimension)
+{
+    return dimension == RHITextureDimension::Cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+}
+
+void to_gl_texture_format(const RHITextureFormat format, GLint& internal_format, GLenum& pixel_format)
+{
+    switch (format)
+    {
+    case RHITextureFormat::R8: internal_format = GL_R8; pixel_format = GL_RED; break;
+    case RHITextureFormat::RGB8: internal_format = GL_RGB8; pixel_format = GL_RGB; break;
+    case RHITextureFormat::RGBA8: internal_format = GL_RGBA8; pixel_format = GL_RGBA; break;
+    }
+}
+
+GLenum to_gl_address_mode(const RHIAddressMode mode)
+{
+    switch (mode)
+    {
+    case RHIAddressMode::Repeat: return GL_REPEAT;
+    case RHIAddressMode::ClampToEdge: return GL_CLAMP_TO_EDGE;
+    case RHIAddressMode::ClampToBorder: return GL_CLAMP_TO_BORDER;
+    }
+    return GL_REPEAT;
+}
+
+GLenum to_gl_filter(const RHIFilter filter)
+{
+    return filter == RHIFilter::Nearest ? GL_NEAREST : GL_LINEAR;
+}
+
+GLenum to_gl_min_filter(const RHISamplerDescriptor& desc)
+{
+    if (desc.mipmap_mode == RHIMipmapMode::None)
+    {
+        return to_gl_filter(desc.min_filter);
+    }
+
+    const GLenum base = to_gl_filter(desc.min_filter);
+    if (desc.mipmap_mode == RHIMipmapMode::Nearest)
+    {
+        return base == GL_NEAREST ? GL_NEAREST_MIPMAP_NEAREST : GL_LINEAR_MIPMAP_NEAREST;
+    }
+    return base == GL_NEAREST ? GL_NEAREST_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_LINEAR;
+}
+
 bool OpenGLBackend::initialize(GLFWwindow* window)
 {
     if (!window)
@@ -242,4 +288,93 @@ void OpenGLBackend::insert_barrier(const RHIBarrier barrier)
     {
         glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
     }
+}
+
+std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
+{
+    GLint internal_format = 0;
+    GLenum pixel_format = GL_RGBA;
+    to_gl_texture_format(desc.format, internal_format, pixel_format);
+    const GLenum target = to_gl_texture_target(desc.dimension);
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(target, texture);
+
+    GLint previous_unpack_alignment = 4;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &previous_unpack_alignment);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    if (desc.dimension == RHITextureDimension::Cube)
+    {
+        for (GLuint face = 0; face < 6; ++face)
+        {
+            if (!desc.cube_faces[face])
+            {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, previous_unpack_alignment);
+                glBindTexture(target, 0);
+                glDeleteTextures(1, &texture);
+                return 0;
+            }
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, internal_format,
+                static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0,
+                pixel_format, GL_UNSIGNED_BYTE, desc.cube_faces[face]);
+        }
+        glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
+    }
+    else if (desc.data)
+    {
+        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width),
+            static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, desc.data);
+    }
+    else
+    {
+        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width),
+            static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, nullptr);
+    }
+    if (desc.generate_mipmaps) glGenerateMipmap(target);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, previous_unpack_alignment);
+    if (desc.debug_name && *desc.debug_name) glObjectLabel(GL_TEXTURE, texture, -1, desc.debug_name);
+    glBindTexture(target, 0);
+    return texture;
+}
+
+void OpenGLBackend::destroy_texture(const std::uint64_t handle)
+{
+    const GLuint texture = to_gl_handle(handle);
+    if (texture) glDeleteTextures(1, &texture);
+}
+
+void OpenGLBackend::bind_texture(const std::uint64_t handle, const RHITextureDimension dimension, const std::uint32_t slot)
+{
+    glActiveTexture(GL_TEXTURE0 + slot);
+    glBindTexture(to_gl_texture_target(dimension), to_gl_handle(handle));
+}
+
+void OpenGLBackend::unbind_texture(const RHITextureDimension dimension, const std::uint32_t slot)
+{
+    glActiveTexture(GL_TEXTURE0 + slot);
+    glBindTexture(to_gl_texture_target(dimension), 0);
+}
+
+std::uint64_t OpenGLBackend::create_sampler(const RHISamplerDescriptor& desc, const char* debug_name)
+{
+    GLuint sampler = 0;
+    glGenSamplers(1, &sampler);
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, static_cast<GLint>(to_gl_address_mode(desc.address_u)));
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, static_cast<GLint>(to_gl_address_mode(desc.address_v)));
+    glSamplerParameteri(sampler, GL_TEXTURE_WRAP_R, static_cast<GLint>(to_gl_address_mode(desc.address_w)));
+    glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(to_gl_min_filter(desc)));
+    glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(to_gl_filter(desc.mag_filter)));
+    if (debug_name && *debug_name) glObjectLabel(GL_SAMPLER, sampler, -1, debug_name);
+    return sampler;
+}
+
+void OpenGLBackend::destroy_sampler(const std::uint64_t handle)
+{
+    const GLuint sampler = to_gl_handle(handle);
+    if (sampler) glDeleteSamplers(1, &sampler);
+}
+
+void OpenGLBackend::bind_sampler(const std::uint64_t handle, const std::uint32_t slot)
+{
+    glBindSampler(slot, to_gl_handle(handle));
 }

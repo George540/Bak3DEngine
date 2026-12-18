@@ -30,7 +30,7 @@ THE SOFTWARE.
 #include "Buffers/frame_buffer.h"
 
 #include "Core/global_settings.h"
-#include "RHI/rhi_backend.h"
+#include "RHI/Backends/rhi_backend.h"
 
 struct GLFWwindow;
 

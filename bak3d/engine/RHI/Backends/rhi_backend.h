@@ -25,6 +25,7 @@ THE SOFTWARE.
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
 
 struct GLFWwindow;
@@ -50,6 +51,63 @@ enum class RHIBufferUsage : std::uint8_t
 enum class RHIBarrier : std::uint8_t
 {
     StorageBuffer
+};
+
+enum class RHITextureDimension : std::uint8_t
+{
+    Texture2D,
+    Cube
+};
+
+enum class RHITextureFormat : std::uint8_t
+{
+    R8,
+    RGB8,
+    RGBA8
+};
+
+enum class RHIAddressMode : std::uint8_t
+{
+    Repeat,
+    ClampToEdge,
+    ClampToBorder
+};
+
+enum class RHIFilter : std::uint8_t
+{
+    Nearest,
+    Linear
+};
+
+enum class RHIMipmapMode : std::uint8_t
+{
+    None,
+    Nearest,
+    Linear
+};
+
+struct RHITextureDescriptor
+{
+    const char* debug_name = nullptr;
+    RHITextureDimension dimension = RHITextureDimension::Texture2D;
+    RHITextureFormat format = RHITextureFormat::RGBA8;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    const std::uint8_t* data = nullptr;
+    std::size_t data_size = 0;
+    const std::uint8_t* cube_faces[6] = {};
+    std::size_t cube_face_size = 0;
+    bool generate_mipmaps = false;
+};
+
+struct RHISamplerDescriptor
+{
+    RHIAddressMode address_u = RHIAddressMode::Repeat;
+    RHIAddressMode address_v = RHIAddressMode::Repeat;
+    RHIAddressMode address_w = RHIAddressMode::Repeat;
+    RHIFilter min_filter = RHIFilter::Linear;
+    RHIFilter mag_filter = RHIFilter::Linear;
+    RHIMipmapMode mipmap_mode = RHIMipmapMode::None;
 };
 
 enum class RHIBackendType
@@ -105,8 +163,17 @@ public:
     virtual bool read_atomic_counter(std::uint64_t handle, std::uint32_t& value) = 0;
     virtual void insert_barrier(RHIBarrier barrier) = 0;
 
-    static void set_active(RHIBackend* backend);
-    static RHIBackend& active();
+    // Texture operations
+    virtual std::uint64_t create_texture(const RHITextureDescriptor& desc) = 0;
+    virtual void destroy_texture(std::uint64_t handle) = 0;
+    virtual void bind_texture(std::uint64_t handle, RHITextureDimension dimension, std::uint32_t slot) = 0;
+    virtual void unbind_texture(RHITextureDimension dimension, std::uint32_t slot) = 0;
+    virtual std::uint64_t create_sampler(const RHISamplerDescriptor& desc, const char* debug_name) = 0;
+    virtual void destroy_sampler(std::uint64_t handle) = 0;
+    virtual void bind_sampler(std::uint64_t handle, std::uint32_t slot) = 0;
+
+    static void set_active(RHIBackend* backend) { s_active_backend = backend; };
+    static RHIBackend& active() { if (!s_active_backend) { throw std::runtime_error("No active RHI backend."); } return *s_active_backend;};
 
 protected:
     RHIBackend() = default;
