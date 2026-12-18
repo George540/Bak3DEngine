@@ -24,6 +24,9 @@ THE SOFTWARE.
 
 #pragma once
 
+#include <unordered_map>
+#include <vector>
+
 #include "rhi_backend.h"
 
 /**
@@ -52,6 +55,16 @@ public:
     bool write_atomic_counter(std::uint64_t handle, std::uint32_t value) override;
     bool read_atomic_counter(std::uint64_t handle, std::uint32_t& value) override;
     void insert_barrier(RHIBarrier barrier) override;
+    void transition_resource(std::uint64_t handle, RHIResourceKind kind, RHIResourceState before, RHIResourceState after) override;
+
+    // Render targets
+    std::uint64_t create_render_target(const RHIRenderTargetDescriptor& render_target_descriptor) override;
+    void destroy_render_target(std::uint64_t handle) override;
+    void resize_render_target(std::uint64_t handle, std::uint32_t width, std::uint32_t height) override;
+    std::uint64_t get_render_target_color_attachment(std::uint64_t handle, std::uint32_t index) const override;
+    std::uint64_t get_render_target_depth_attachment(std::uint64_t handle) const override;
+    void resolve_render_target(std::uint64_t source, std::uint64_t destination, std::uint32_t width, std::uint32_t height) override;
+    void bind_render_target_layer(std::uint64_t handle, std::uint32_t layer) override;
 
     // Textures
     std::uint64_t create_texture(const RHITextureDescriptor& desc) override;
@@ -91,5 +104,19 @@ public:
     void copy_texture(std::uint64_t source, std::uint64_t destination, RHITextureDimension dimension, std::uint32_t width, std::uint32_t height) override;
 
 private:
+    struct RenderTargetData
+    {
+        RHIRenderTargetDescriptor render_target_descriptor;
+        std::uint32_t framebuffer = 0;
+        std::vector<std::uint32_t> color_attachments;
+        std::uint32_t depth_texture = 0;
+        std::uint32_t depth_renderbuffer = 0;
+    };
+
+    void build_render_target(RenderTargetData& target);
+    void release_render_target_attachments(RenderTargetData& target, bool preserve_owned_depth = false);
+
     RHICapabilities m_capabilities;
+    std::unordered_map<std::uint64_t, RenderTargetData> m_render_targets;
+    std::uint64_t m_next_render_target_handle = 1;
 };

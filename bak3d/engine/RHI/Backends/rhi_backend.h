@@ -28,6 +28,7 @@ THE SOFTWARE.
 #include <array>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 struct GLFWwindow;
 
@@ -54,17 +55,54 @@ enum class RHIBarrier : std::uint8_t
     StorageBuffer
 };
 
+enum class RHIResourceKind : std::uint8_t
+{
+    Buffer,
+    Texture
+};
+
+enum class RHIResourceState : std::uint8_t
+{
+    Undefined,
+    RenderTarget,
+    DepthWrite,
+    ShaderRead,
+    StorageRead,
+    StorageWrite,
+    CopySource,
+    CopyDestination,
+    IndirectArgument,
+    VertexBuffer,
+    IndexBuffer,
+    Present
+};
+
 enum class RHITextureDimension : std::uint8_t
 {
     Texture2D,
-    Cube
+    Texture2DMultisample,
+    Cube,
+    Texture2DArray,
+    CubeArray
 };
 
 enum class RHITextureFormat : std::uint8_t
 {
     R8,
     RGB8,
-    RGBA8
+    RGBA8,
+    R16F,
+    RGBA16F
+};
+
+enum class RHIDepthAttachmentType : std::uint8_t
+{
+    None,
+    Renderbuffer,
+    Texture2D,
+    Texture2DArray,
+    CubeArray,
+    SharedTexture
 };
 
 enum class RHIAddressMode : std::uint8_t
@@ -87,6 +125,24 @@ enum class RHIMipmapMode : std::uint8_t
     Linear
 };
 
+struct RHIColorAttachmentDescriptor
+{
+    RHITextureFormat format = RHITextureFormat::RGBA8;
+    RHIFilter filter = RHIFilter::Linear;
+};
+
+struct RHIRenderTargetDescriptor
+{
+    std::string debug_name;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::vector<RHIColorAttachmentDescriptor> color_attachments { { .format = RHITextureFormat::RGBA16F, .filter = RHIFilter::Linear } };
+    RHIDepthAttachmentType depth_type = RHIDepthAttachmentType::Renderbuffer;
+    std::uint64_t shared_depth_target = 0; // SharedTexture borrows a 2D depth texture from this target and keeps the owner alive longer
+    std::uint32_t depth_layer_count = 1;
+    std::uint32_t sample_count = 1;
+};
+
 struct RHITextureDescriptor
 {
     const char* debug_name = nullptr;
@@ -94,6 +150,7 @@ struct RHITextureDescriptor
     RHITextureFormat format = RHITextureFormat::RGBA8;
     std::uint32_t width = 0;
     std::uint32_t height = 0;
+    std::uint32_t layer_count = 1;
     const std::uint8_t* data = nullptr;
     std::size_t data_size = 0;
     const std::uint8_t* cube_faces[6] = {};
@@ -228,17 +285,38 @@ struct RHIRenderPassDescriptor
     RHIClearFlags clear_flags = RHIClearFlags::None;
     std::uint32_t color_attachment_count = 1;
     std::array<float, 4> clear_color { 0.0f, 0.0f, 0.0f, 1.0f };
+    std::vector<std::array<float, 4>> color_clear_values;
     float clear_depth = 1.0f;
     std::uint32_t clear_stencil = 0;
 };
 
 // GPU argument-buffer layouts use fixed-width fields so they can be generated
 // by either CPU code or compute shaders on every backend.
-struct RHIDrawArraysIndirectCommand { std::uint32_t vertex_count = 0, instance_count = 1, first_vertex = 0, first_instance = 0; };
-struct RHIDrawIndexedIndirectCommand { std::uint32_t index_count = 0, instance_count = 1, first_index = 0; std::int32_t base_vertex = 0; std::uint32_t first_instance = 0; };
-struct RHIDispatchIndirectCommand { std::uint32_t groups_x = 1, groups_y = 1, groups_z = 1; };
+struct RHIDrawArraysIndirectCommand
+{
+    std::uint32_t vertex_count = 0;
+    std::uint32_t instance_count = 1;
+    std::uint32_t first_vertex = 0;
+    std::uint32_t first_instance = 0;
+};
 static_assert(sizeof(RHIDrawArraysIndirectCommand) == 16);
+
+struct RHIDrawIndexedIndirectCommand
+{
+    std::uint32_t index_count = 0;
+    std::uint32_t instance_count = 1;
+    std::uint32_t first_index = 0;
+    std::int32_t base_vertex = 0;
+    std::uint32_t first_instance = 0;
+};
 static_assert(sizeof(RHIDrawIndexedIndirectCommand) == 20);
+
+struct RHIDispatchIndirectCommand
+{
+    std::uint32_t groups_x = 1;
+    std::uint32_t groups_y = 1;
+    std::uint32_t groups_z = 1;
+};
 static_assert(sizeof(RHIDispatchIndirectCommand) == 12);
 
 struct RHIPipelineDescriptor
@@ -306,6 +384,16 @@ public:
     virtual bool write_atomic_counter(std::uint64_t handle, std::uint32_t value) = 0;
     virtual bool read_atomic_counter(std::uint64_t handle, std::uint32_t& value) = 0;
     virtual void insert_barrier(RHIBarrier barrier) = 0;
+    virtual void transition_resource(std::uint64_t handle, RHIResourceKind kind, RHIResourceState before, RHIResourceState after) = 0;
+
+    // Render Targets
+    virtual std::uint64_t create_render_target(const RHIRenderTargetDescriptor& desc) = 0;
+    virtual void destroy_render_target(std::uint64_t handle) = 0;
+    virtual void resize_render_target(std::uint64_t handle, std::uint32_t width, std::uint32_t height) = 0;
+    virtual std::uint64_t get_render_target_color_attachment(std::uint64_t handle, std::uint32_t index) const = 0;
+    virtual std::uint64_t get_render_target_depth_attachment(std::uint64_t handle) const = 0;
+    virtual void resolve_render_target(std::uint64_t source, std::uint64_t destination, std::uint32_t width, std::uint32_t height) = 0;
+    virtual void bind_render_target_layer(std::uint64_t handle, std::uint32_t layer) = 0;
 
     // Texture operations
     virtual std::uint64_t create_texture(const RHITextureDescriptor& desc) = 0;
@@ -316,7 +404,7 @@ public:
     virtual void destroy_sampler(std::uint64_t handle) = 0;
     virtual void bind_sampler(std::uint64_t handle, std::uint32_t slot) = 0;
 
-    // Shader modules and pipeline state
+    // Shader Modules and Pipeline State
     virtual std::uint64_t create_shader_module(RHIShaderStage stage, const char* source, const char* debug_name) = 0;
     virtual void destroy_shader_module(std::uint64_t handle) = 0;
     virtual std::uint64_t create_pipeline(const RHIPipelineDescriptor& desc) = 0;

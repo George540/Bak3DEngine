@@ -28,7 +28,9 @@ THE SOFTWARE.
 #include <GLFW/glfw3.h>
 
 #include <cstdint>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "Common/logger.h"
 
@@ -101,7 +103,15 @@ namespace
 
     GLenum to_gl_texture_target(const RHITextureDimension dimension)
     {
-        return dimension == RHITextureDimension::Cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
+        switch (dimension)
+        {
+        case RHITextureDimension::Texture2D: return GL_TEXTURE_2D;
+        case RHITextureDimension::Texture2DMultisample: return GL_TEXTURE_2D_MULTISAMPLE;
+        case RHITextureDimension::Cube: return GL_TEXTURE_CUBE_MAP;
+        case RHITextureDimension::Texture2DArray: return GL_TEXTURE_2D_ARRAY;
+        case RHITextureDimension::CubeArray: return GL_TEXTURE_CUBE_MAP_ARRAY;
+        }
+        return GL_TEXTURE_2D;
     }
 
     void to_gl_texture_format(const RHITextureFormat format, GLint& internal_format, GLenum& pixel_format)
@@ -111,6 +121,8 @@ namespace
         case RHITextureFormat::R8: internal_format = GL_R8; pixel_format = GL_RED; break;
         case RHITextureFormat::RGB8: internal_format = GL_RGB8; pixel_format = GL_RGB; break;
         case RHITextureFormat::RGBA8: internal_format = GL_RGBA8; pixel_format = GL_RGBA; break;
+        case RHITextureFormat::R16F: internal_format = GL_R16F; pixel_format = GL_RED; break;
+        case RHITextureFormat::RGBA16F: internal_format = GL_RGBA16F; pixel_format = GL_RGBA; break;
         }
     }
 
@@ -345,12 +357,409 @@ void OpenGLBackend::insert_barrier(const RHIBarrier barrier)
     }
 }
 
+void OpenGLBackend::transition_resource(const std::uint64_t handle, const RHIResourceKind kind, const RHIResourceState before, const RHIResourceState after)
+{
+    if (!handle || before == after) return;
+
+    GLbitfield bits = 0;
+    if (kind == RHIResourceKind::Buffer)
+    {
+        if (before == RHIResourceState::StorageWrite) bits |= GL_SHADER_STORAGE_BARRIER_BIT;
+        if (before == RHIResourceState::CopyDestination) bits |= GL_BUFFER_UPDATE_BARRIER_BIT;
+        switch (after)
+        {
+        case RHIResourceState::StorageRead:
+        case RHIResourceState::StorageWrite: bits |= GL_SHADER_STORAGE_BARRIER_BIT; break;
+        case RHIResourceState::ShaderRead: bits |= GL_UNIFORM_BARRIER_BIT; break;
+        case RHIResourceState::CopySource:
+        case RHIResourceState::CopyDestination: bits |= GL_BUFFER_UPDATE_BARRIER_BIT; break;
+        case RHIResourceState::IndirectArgument: bits |= GL_COMMAND_BARRIER_BIT; break;
+        case RHIResourceState::VertexBuffer: bits |= GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT; break;
+        case RHIResourceState::IndexBuffer: bits |= GL_ELEMENT_ARRAY_BARRIER_BIT; break;
+        default: break;
+        }
+    }
+    else
+    {
+        if (before == RHIResourceState::RenderTarget || before == RHIResourceState::DepthWrite)
+            bits |= GL_FRAMEBUFFER_BARRIER_BIT;
+        if (before == RHIResourceState::StorageWrite) bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT;
+        if (before == RHIResourceState::CopyDestination) bits |= GL_TEXTURE_UPDATE_BARRIER_BIT;
+        switch (after)
+        {
+        case RHIResourceState::ShaderRead: bits |= GL_TEXTURE_FETCH_BARRIER_BIT; break;
+        case RHIResourceState::RenderTarget:
+        case RHIResourceState::DepthWrite: bits |= GL_FRAMEBUFFER_BARRIER_BIT; break;
+        case RHIResourceState::StorageRead:
+        case RHIResourceState::StorageWrite: bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT; break;
+        case RHIResourceState::CopySource:
+        case RHIResourceState::CopyDestination: bits |= GL_TEXTURE_UPDATE_BARRIER_BIT; break;
+        case RHIResourceState::Present: bits |= GL_FRAMEBUFFER_BARRIER_BIT; break;
+        default: break;
+        }
+    }
+
+    if (bits) glMemoryBarrier(bits);
+}
+
+std::uint64_t OpenGLBackend::create_render_target(const RHIRenderTargetDescriptor& render_target_descriptor)
+{
+    // Validations
+    if (!render_target_descriptor.width || !render_target_descriptor.height || !render_target_descriptor.sample_count) // equal to zero
+    {
+        throw std::invalid_argument("Render target dimensions and sample count must be non-zero.");
+    }
+    if (render_target_descriptor.color_attachments.empty() && render_target_descriptor.depth_type == RHIDepthAttachmentType::None)
+    {
+        throw std::invalid_argument("A render target must have at least one color or depth attachment.");
+    }
+    if (render_target_descriptor.depth_type == RHIDepthAttachmentType::Texture2D && render_target_descriptor.sample_count > 1)
+    {
+        throw std::invalid_argument("Sampled depth textures are not supported for multisampled targets yet.");
+    }
+    if ((render_target_descriptor.depth_type == RHIDepthAttachmentType::Texture2DArray || render_target_descriptor.depth_type == RHIDepthAttachmentType::CubeArray)
+        && (render_target_descriptor.sample_count > 1 || render_target_descriptor.depth_layer_count == 0))
+    {
+        throw std::invalid_argument("Layered depth targets require at least one layer and a sample count of one.");
+    }
+    if (render_target_descriptor.depth_type == RHIDepthAttachmentType::SharedTexture)
+    {
+        const auto shared = m_render_targets.find(render_target_descriptor.shared_depth_target);
+        if (shared == m_render_targets.end())
+        {
+            throw std::invalid_argument("Shared depth source render target does not exist.");
+        }
+        if (shared->second.render_target_descriptor.depth_type != RHIDepthAttachmentType::Texture2D || shared->second.render_target_descriptor.sample_count != render_target_descriptor.sample_count
+            || shared->second.render_target_descriptor.width != render_target_descriptor.width || shared->second.render_target_descriptor.height != render_target_descriptor.height || shared->second.depth_texture == 0)
+        {
+            throw std::invalid_argument("Shared depth targets must use a 2D depth texture and matching dimensions/sample count.");
+        }
+    }
+
+    RenderTargetData target;
+    target.render_target_descriptor = render_target_descriptor;
+
+    glGenFramebuffers(1, &target.framebuffer);
+
+    build_render_target(target);
+
+    const std::uint64_t handle = m_next_render_target_handle++;
+    m_render_targets.emplace(handle, std::move(target));
+    return handle;
+}
+
+void OpenGLBackend::release_render_target_attachments(RenderTargetData& target, const bool preserve_owned_depth)
+{
+    for (const std::uint32_t texture : target.color_attachments)
+    {
+        const GLuint id = texture;
+        glDeleteTextures(1, &id);
+    }
+    target.color_attachments.clear();
+    if (target.depth_texture && target.render_target_descriptor.depth_type != RHIDepthAttachmentType::SharedTexture && !preserve_owned_depth)
+    {
+        const GLuint id = target.depth_texture;
+        glDeleteTextures(1, &id);
+    }
+    if (target.render_target_descriptor.depth_type == RHIDepthAttachmentType::SharedTexture || !preserve_owned_depth) target.depth_texture = 0;
+    if (target.depth_renderbuffer)
+    {
+        const GLuint id = target.depth_renderbuffer;
+        glDeleteRenderbuffers(1, &id);
+        target.depth_renderbuffer = 0;
+    }
+}
+
+void OpenGLBackend::build_render_target(RenderTargetData& target)
+{
+    glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+    release_render_target_attachments(target, true);
+
+    std::vector<GLenum> draw_buffers;
+    draw_buffers.reserve(target.render_target_descriptor.color_attachments.size());
+    for (std::size_t index = 0; index < target.render_target_descriptor.color_attachments.size(); ++index)
+    {
+        const auto& attachment = target.render_target_descriptor.color_attachments[index];
+        GLint internal_format = 0;
+        GLenum pixel_format = GL_RGBA;
+        to_gl_texture_format(attachment.format, internal_format, pixel_format);
+
+        GLuint texture = 0;
+        glGenTextures(1, &texture);
+        if (target.render_target_descriptor.sample_count > 1)
+        {
+            glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, texture);
+            glTexImage2DMultisample(GL_TEXTURE_2D_MULTISAMPLE, static_cast<GLsizei>(target.render_target_descriptor.sample_count), internal_format,
+                static_cast<GLsizei>(target.render_target_descriptor.width), static_cast<GLsizei>(target.render_target_descriptor.height), GL_TRUE);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(index), GL_TEXTURE_2D_MULTISAMPLE, texture, 0);
+        }
+        else
+        {
+            glBindTexture(GL_TEXTURE_2D, texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, internal_format, static_cast<GLsizei>(target.render_target_descriptor.width), static_cast<GLsizei>(target.render_target_descriptor.height),
+                0, pixel_format, attachment.format == RHITextureFormat::R16F || attachment.format == RHITextureFormat::RGBA16F ? GL_FLOAT : GL_UNSIGNED_BYTE, nullptr);
+            const GLenum filter = to_gl_filter(attachment.filter);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(index), GL_TEXTURE_2D, texture, 0);
+        }
+        target.color_attachments.push_back(texture);
+        draw_buffers.push_back(GL_COLOR_ATTACHMENT0 + static_cast<GLenum>(index));
+        if (!target.render_target_descriptor.debug_name.empty())
+        {
+            const std::string label = target.render_target_descriptor.debug_name + "_Color" + std::to_string(index);
+            glObjectLabel(GL_TEXTURE, texture, -1, label.c_str());
+        }
+    }
+
+    if (draw_buffers.empty())
+    {
+        glDrawBuffer(GL_NONE);
+        glReadBuffer(GL_NONE);
+    }
+    else
+    {
+        glDrawBuffers(static_cast<GLsizei>(draw_buffers.size()), draw_buffers.data());
+    }
+
+    switch (target.render_target_descriptor.depth_type)
+    {
+        case RHIDepthAttachmentType::None: break;
+        case RHIDepthAttachmentType::Renderbuffer:
+            glGenRenderbuffers(1, &target.depth_renderbuffer);
+            glBindRenderbuffer(GL_RENDERBUFFER, target.depth_renderbuffer);
+
+            if (target.render_target_descriptor.sample_count > 1)
+            {
+                glRenderbufferStorageMultisample(GL_RENDERBUFFER, static_cast<GLsizei>(target.render_target_descriptor.sample_count), GL_DEPTH24_STENCIL8,
+                    static_cast<GLsizei>(target.render_target_descriptor.width), static_cast<GLsizei>(target.render_target_descriptor.height));
+            }
+            else
+            {
+                glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, static_cast<GLsizei>(target.render_target_descriptor.width), static_cast<GLsizei>(target.render_target_descriptor.height));
+            }
+
+            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, target.depth_renderbuffer);
+
+            break;
+        case RHIDepthAttachmentType::Texture2D:
+            if (target.render_target_descriptor.sample_count > 1)
+            {
+                throw std::invalid_argument("Sampled depth textures are not supported for multisampled targets yet.");
+            }
+
+            if (!target.depth_texture)
+            {
+                glGenTextures(1, &target.depth_texture);
+            }
+        
+            glBindTexture(GL_TEXTURE_2D, target.depth_texture);
+
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH24_STENCIL8, static_cast<GLsizei>(target.render_target_descriptor.width), static_cast<GLsizei>(target.render_target_descriptor.height), 0, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, nullptr);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, target.depth_texture, 0);
+
+            break;
+        case RHIDepthAttachmentType::Texture2DArray:
+        case RHIDepthAttachmentType::CubeArray:
+        {
+            if (target.render_target_descriptor.sample_count > 1 || target.render_target_descriptor.depth_layer_count == 0)
+            {
+                throw std::invalid_argument("Layered depth targets require at least one layer and a sample count of one.");
+            }
+
+            const bool cube = target.render_target_descriptor.depth_type == RHIDepthAttachmentType::CubeArray;
+            const GLenum texture_target = cube ? GL_TEXTURE_CUBE_MAP_ARRAY : GL_TEXTURE_2D_ARRAY;
+            const GLsizei layer_count = static_cast<GLsizei>(target.render_target_descriptor.depth_layer_count * (cube ? 6u : 1u));
+            if (!target.depth_texture)
+            {
+                glGenTextures(1, &target.depth_texture);
+            }
+
+            glBindTexture(texture_target, target.depth_texture);
+
+            glTexImage3D(texture_target, 0, GL_DEPTH_COMPONENT32F, static_cast<GLsizei>(target.render_target_descriptor.width), static_cast<GLsizei>(target.render_target_descriptor.height), layer_count, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+            glTexParameteri(texture_target, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(texture_target, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexParameteri(texture_target, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+            glTexParameteri(texture_target, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+                
+            if (cube)
+            {
+                glTexParameteri(texture_target, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+            }
+
+            glFramebufferTexture(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, target.depth_texture, 0);
+
+            break;
+        }
+        case RHIDepthAttachmentType::SharedTexture:
+        {
+            const auto shared = m_render_targets.find(target.render_target_descriptor.shared_depth_target);
+
+            if (shared == m_render_targets.end() || shared->second.depth_texture == 0)
+            {
+                throw std::invalid_argument("Shared depth source has no owned depth texture.");
+            }
+            target.depth_texture = shared->second.depth_texture;
+
+            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_TEXTURE_2D, target.depth_texture, 0);
+
+            break;
+        }
+    }
+
+    if (target.render_target_descriptor.depth_type == RHIDepthAttachmentType::Texture2DArray || target.render_target_descriptor.depth_type == RHIDepthAttachmentType::CubeArray)
+    {
+        glDrawBuffer(target.render_target_descriptor.color_attachments.empty() ? GL_NONE : GL_COLOR_ATTACHMENT0);
+        glReadBuffer(target.render_target_descriptor.color_attachments.empty() ? GL_NONE : GL_COLOR_ATTACHMENT0);
+    }
+    if (!target.render_target_descriptor.debug_name.empty())
+    {
+        glObjectLabel(GL_FRAMEBUFFER, target.framebuffer, -1, target.render_target_descriptor.debug_name.c_str());
+    }
+    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (status != GL_FRAMEBUFFER_COMPLETE)
+    {
+        B3D_LOG_ERROR("RHI render target '%s' is incomplete (status 0x%x).", target.render_target_descriptor.debug_name.c_str(), status);
+    }
+
+    glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindTexture(GL_TEXTURE_2D_MULTISAMPLE, 0);
+    glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
+    glBindTexture(GL_TEXTURE_CUBE_MAP_ARRAY, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
+void OpenGLBackend::destroy_render_target(const std::uint64_t handle)
+{
+    const auto found = m_render_targets.find(handle);
+    if (found == m_render_targets.end())
+    {
+        return;
+    }
+
+    release_render_target_attachments(found->second);
+
+    if (found->second.framebuffer)
+    {
+        glDeleteFramebuffers(1, &found->second.framebuffer);
+    }
+
+    m_render_targets.erase(found);
+}
+
+void OpenGLBackend::resize_render_target(const std::uint64_t handle, const std::uint32_t width, const std::uint32_t height)
+{
+    const auto found = m_render_targets.find(handle);
+
+    if (found == m_render_targets.end())
+    {
+        throw std::invalid_argument("Render target handle does not exist.");
+    }
+    if (!width || !height)
+    {
+        throw std::invalid_argument("Render target dimensions must be non-zero.");
+    }
+
+    found->second.render_target_descriptor.width = width;
+    found->second.render_target_descriptor.height = height;
+
+    build_render_target(found->second);
+}
+
+std::uint64_t OpenGLBackend::get_render_target_color_attachment(const std::uint64_t handle, const std::uint32_t index) const
+{
+    const auto found = m_render_targets.find(handle);
+
+    if (found == m_render_targets.end() || index >= found->second.color_attachments.size())
+    {
+        return 0;
+    }
+
+    return found->second.color_attachments[index];
+}
+
+std::uint64_t OpenGLBackend::get_render_target_depth_attachment(const std::uint64_t handle) const
+{
+    const auto found = m_render_targets.find(handle);
+    return found == m_render_targets.end() ? 0 : found->second.depth_texture;
+}
+
+void OpenGLBackend::resolve_render_target(const std::uint64_t source, const std::uint64_t destination, const std::uint32_t width, const std::uint32_t height)
+{
+    const auto source_target = m_render_targets.find(source);
+    const auto destination_target = m_render_targets.find(destination);
+
+    if (source_target == m_render_targets.end() || destination_target == m_render_targets.end())
+    {
+        throw std::invalid_argument("Resolve requires valid source and destination render targets.");
+    }
+
+    // Assign masks based on render target description
+    GLbitfield mask = 0;
+    if (!source_target->second.color_attachments.empty() && !destination_target->second.color_attachments.empty())
+    {
+        mask |= GL_COLOR_BUFFER_BIT;
+    }
+    if (source_target->second.render_target_descriptor.depth_type != RHIDepthAttachmentType::None && destination_target->second.render_target_descriptor.depth_type != RHIDepthAttachmentType::None)
+    {
+        mask |= GL_DEPTH_BUFFER_BIT;
+    }
+        
+    if (!mask)
+    {
+        return;
+    }
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, source_target->second.framebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, destination_target->second.framebuffer);
+    glBlitFramebuffer(0, 0, static_cast<GLint>(width), static_cast<GLint>(height), 0, 0, static_cast<GLint>(width), static_cast<GLint>(height), mask, GL_NEAREST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+}
+
+void OpenGLBackend::bind_render_target_layer(const std::uint64_t handle, const std::uint32_t layer)
+{
+    const auto found = m_render_targets.find(handle);
+
+    if (found == m_render_targets.end())
+    {
+        throw std::invalid_argument("Render target handle does not exist.");
+    }
+    const auto type = found->second.render_target_descriptor.depth_type;
+    if (type != RHIDepthAttachmentType::Texture2DArray && type != RHIDepthAttachmentType::CubeArray)
+    {
+        throw std::invalid_argument("Only layered depth targets support layer selection.");
+    }
+
+    const std::uint32_t layer_limit = found->second.render_target_descriptor.depth_layer_count * (type == RHIDepthAttachmentType::CubeArray ? 6u : 1u);
+    if (layer >= layer_limit)
+    {
+        throw std::out_of_range("Render target depth layer is out of range.");
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, found->second.framebuffer);
+    glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, found->second.depth_texture, 0, static_cast<GLint>(layer));
+    glViewport(0, 0, static_cast<GLsizei>(found->second.render_target_descriptor.width), static_cast<GLsizei>(found->second.render_target_descriptor.height));
+}
+
 std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
 {
     GLint internal_format = 0;
     GLenum pixel_format = GL_RGBA;
+
     to_gl_texture_format(desc.format, internal_format, pixel_format);
+
     const GLenum target = to_gl_texture_target(desc.dimension);
+
     GLuint texture = 0;
     glGenTextures(1, &texture);
     glBindTexture(target, texture);
@@ -369,33 +778,47 @@ std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
                 glDeleteTextures(1, &texture);
                 return 0;
             }
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, internal_format,
-                static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0,
-                pixel_format, GL_UNSIGNED_BYTE, desc.cube_faces[face]);
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, desc.cube_faces[face]);
         }
         glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     }
+    else if (desc.dimension == RHITextureDimension::Texture2DArray || desc.dimension == RHITextureDimension::CubeArray)
+    {
+        const GLsizei layers = static_cast<GLsizei>(desc.layer_count * (desc.dimension == RHITextureDimension::CubeArray ? 6u : 1u));
+        glTexImage3D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), layers, 0, pixel_format, GL_UNSIGNED_BYTE, nullptr);
+    }
     else if (desc.data)
     {
-        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width),
-            static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, desc.data);
+        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, desc.data);
     }
     else
     {
-        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width),
-            static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, nullptr);
+        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, nullptr);
     }
-    if (desc.generate_mipmaps) glGenerateMipmap(target);
+    if (desc.generate_mipmaps)
+    {
+        glGenerateMipmap(target);
+    }
+
     glPixelStorei(GL_UNPACK_ALIGNMENT, previous_unpack_alignment);
-    if (desc.debug_name && *desc.debug_name) glObjectLabel(GL_TEXTURE, texture, -1, desc.debug_name);
+
+    if (desc.debug_name && *desc.debug_name)
+    {
+        glObjectLabel(GL_TEXTURE, texture, -1, desc.debug_name);
+    }
+
     glBindTexture(target, 0);
+
     return texture;
 }
 
 void OpenGLBackend::destroy_texture(const std::uint64_t handle)
 {
     const GLuint texture = to_gl_handle(handle);
-    if (texture) glDeleteTextures(1, &texture);
+    if (texture)
+    {
+        glDeleteTextures(1, &texture);
+    }
 }
 
 void OpenGLBackend::bind_texture(const std::uint64_t handle, const RHITextureDimension dimension, const std::uint32_t slot)
@@ -419,14 +842,23 @@ std::uint64_t OpenGLBackend::create_sampler(const RHISamplerDescriptor& desc, co
     glSamplerParameteri(sampler, GL_TEXTURE_WRAP_R, static_cast<GLint>(to_gl_address_mode(desc.address_w)));
     glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, static_cast<GLint>(to_gl_min_filter(desc)));
     glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, static_cast<GLint>(to_gl_filter(desc.mag_filter)));
-    if (debug_name && *debug_name) glObjectLabel(GL_SAMPLER, sampler, -1, debug_name);
+
+    if (debug_name && *debug_name)
+    {
+        glObjectLabel(GL_SAMPLER, sampler, -1, debug_name);
+    }
+
     return sampler;
 }
 
 void OpenGLBackend::destroy_sampler(const std::uint64_t handle)
 {
     const GLuint sampler = to_gl_handle(handle);
-    if (sampler) glDeleteSamplers(1, &sampler);
+
+    if (sampler)
+    {
+        glDeleteSamplers(1, &sampler);
+    }
 }
 
 void OpenGLBackend::bind_sampler(const std::uint64_t handle, const std::uint32_t slot)
@@ -624,7 +1056,16 @@ void OpenGLBackend::set_uniform(const std::uint64_t pipeline, const char* name, 
 
 void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass_descriptor)
 {
-    glBindFramebuffer(GL_FRAMEBUFFER, to_gl_handle(render_pass_descriptor.render_target));
+    GLuint framebuffer = 0;
+    std::uint32_t color_attachment_count = render_pass_descriptor.color_attachment_count;
+    if (render_pass_descriptor.render_target != 0)
+    {
+        const auto target = m_render_targets.find(render_pass_descriptor.render_target);
+        if (target == m_render_targets.end()) throw std::invalid_argument("Render pass references an unknown render target.");
+        framebuffer = target->second.framebuffer;
+        color_attachment_count = static_cast<std::uint32_t>(target->second.color_attachments.size());
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
 
     if (render_pass_descriptor.width && render_pass_descriptor.height)
     {
@@ -635,9 +1076,12 @@ void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass
 
     if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Color))
     {
-        for (std::uint32_t index = 0; index < render_pass_descriptor.color_attachment_count; ++index)
+        for (std::uint32_t index = 0; index < color_attachment_count; ++index)
         {
-            glClearBufferfv(GL_COLOR, static_cast<GLint>(index), render_pass_descriptor.clear_color.data());
+            const auto& clear_value = index < render_pass_descriptor.color_clear_values.size()
+                ? render_pass_descriptor.color_clear_values[index]
+                : render_pass_descriptor.clear_color;
+            glClearBufferfv(GL_COLOR, static_cast<GLint>(index), clear_value.data());
         }
     }
     if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Depth))
@@ -729,9 +1173,12 @@ void OpenGLBackend::copy_buffer(const std::uint64_t source, const std::uint64_t 
 
 void OpenGLBackend::copy_texture(const std::uint64_t source, const std::uint64_t destination, const RHITextureDimension dimension, const std::uint32_t width, const std::uint32_t height)
 {
+    if (dimension == RHITextureDimension::Texture2DArray || dimension == RHITextureDimension::CubeArray)
+    {
+        throw std::invalid_argument("Texture-array copies require an explicit layer range, which this command does not expose yet.");
+    }
+
     const GLenum target = to_gl_texture_target(dimension);
     const GLsizei depth = dimension == RHITextureDimension::Cube ? 6 : 1;
-    glCopyImageSubData(to_gl_handle(source), target, 0, 0, 0, 0,
-        to_gl_handle(destination), target, 0, 0, 0, 0,
-        static_cast<GLsizei>(width), static_cast<GLsizei>(height), depth);
+    glCopyImageSubData(to_gl_handle(source), target, 0, 0, 0, 0, to_gl_handle(destination), target, 0, 0, 0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), depth);
 }

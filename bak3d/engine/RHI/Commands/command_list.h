@@ -63,6 +63,7 @@ namespace RHI
 
         void copy_buffer(std::uint64_t source, std::uint64_t destination, std::uint64_t source_offset, std::uint64_t destination_offset, std::uint64_t size);
         void copy_texture(std::uint64_t source, std::uint64_t destination, RHITextureDimension dimension, std::uint32_t width, std::uint32_t height);
+        void transition_resource(std::uint64_t handle, RHIResourceKind kind, RHIResourceState before, RHIResourceState after);
 
         bool is_recording() const { return m_recording; }
         bool is_inside_render_pass() const { return m_inside_render_pass; }

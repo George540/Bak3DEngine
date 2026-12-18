@@ -34,15 +34,26 @@ namespace RHI
         m_width(texture_descriptor.width),
         m_height(texture_descriptor.height)
     {
-        if (texture_descriptor.width == 0 || texture_descriptor.height == 0 || (texture_descriptor.dimension == RHITextureDimension::Cube && texture_descriptor.width != texture_descriptor.height))
+        if (texture_descriptor.dimension == RHITextureDimension::Texture2DMultisample)
         {
-            throw std::invalid_argument("Texture dimensions must be non-zero; cube textures must be square.");
+            throw std::invalid_argument("Multisample textures are created through a render-target descriptor.");
         }
 
-        const std::size_t channels = texture_descriptor.format == RHITextureFormat::R8 ? 1
-                                    : texture_descriptor.format == RHITextureFormat::RGB8 ? 3 : 4;
+        const bool cube_dimension = texture_descriptor.dimension == RHITextureDimension::Cube || texture_descriptor.dimension == RHITextureDimension::CubeArray;
+        const bool array_dimension = texture_descriptor.dimension == RHITextureDimension::Texture2DArray || texture_descriptor.dimension == RHITextureDimension::CubeArray;
+        if (texture_descriptor.width == 0
+            || texture_descriptor.height == 0
+            || (cube_dimension && texture_descriptor.width != texture_descriptor.height)
+            || (array_dimension && texture_descriptor.layer_count == 0))
+        {
+            throw std::invalid_argument("Texture dimensions must be non-zero, cube textures square, and array layer counts non-zero.");
+        }
 
-        const std::size_t expected_bytes = static_cast<std::size_t>(texture_descriptor.width) * texture_descriptor.height * channels;
+        const std::size_t pixel_size = texture_descriptor.format == RHITextureFormat::R8 ? 1
+                                     : texture_descriptor.format == RHITextureFormat::RGB8 ? 3
+                                     : texture_descriptor.format == RHITextureFormat::R16F ? 1 : 4;
+
+        const std::size_t expected_bytes = static_cast<std::size_t>(texture_descriptor.width) * texture_descriptor.height * pixel_size;
         if (texture_descriptor.dimension == RHITextureDimension::Cube)
         {
             if (texture_descriptor.cube_face_size < expected_bytes)
@@ -57,7 +68,11 @@ namespace RHI
                 }
             }
         }
-        else if (texture_descriptor.data && texture_descriptor.data_size < expected_bytes)
+        else if (array_dimension && texture_descriptor.data)
+        {
+            throw std::invalid_argument("Array textures are currently allocated without initial pixel data.");
+        }
+        else if (texture_descriptor.dimension == RHITextureDimension::Texture2D && texture_descriptor.data && texture_descriptor.data_size < expected_bytes)
         {
             throw std::invalid_argument("Texture pixel data is smaller than the declared dimensions and format.");
         }

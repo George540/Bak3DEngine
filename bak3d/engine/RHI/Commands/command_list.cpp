@@ -208,4 +208,24 @@ namespace RHI
 
         RHIBackend::active().copy_texture(source, destination, dimension, width, height);
     }
+
+void RHICommandList::transition_resource(const std::uint64_t handle, const RHIResourceKind kind, const RHIResourceState before, const RHIResourceState after)
+{
+    require_recording();
+
+    if (m_inside_render_pass)
+    {
+        throw std::logic_error("Resource transitions cannot run inside a render pass.");
+    }
+    if (handle == 0)
+    {
+        throw std::invalid_argument("Cannot transition a null resource handle.");
+    }
+    if (before == after)
+    {
+        return;
+    }
+        
+    RHIBackend::active().transition_resource(handle, kind, before, after);
+}
 }
