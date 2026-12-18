@@ -38,15 +38,15 @@ namespace RHI
         }
     }
 
-    RHISampler::~RHISampler()
-    {
-        reset();
-    }
-
     RHISampler::RHISampler(RHISampler&& other) noexcept :
         m_handle(std::exchange(other.m_handle, 0))
     {
         
+    }
+
+    RHISampler::~RHISampler()
+    {
+        reset();
     }
 
     RHISampler& RHISampler::operator=(RHISampler&& other) noexcept
@@ -59,6 +59,11 @@ namespace RHI
         return *this;
     }
 
+    void RHISampler::bind(const std::uint32_t slot) const
+    {
+        RHIBackend::active().bind_sampler(m_handle, slot);
+    }
+
     void RHISampler::reset()
     {
         if (m_handle)
@@ -66,10 +71,5 @@ namespace RHI
             RHIBackend::active().destroy_sampler(m_handle);
             m_handle = 0;
         }
-    }
-
-    void RHISampler::bind(const std::uint32_t slot) const
-    {
-        RHIBackend::active().bind_sampler(m_handle, slot);
     }
 }

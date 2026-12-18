@@ -28,6 +28,7 @@ THE SOFTWARE.
 #include <GLFW/glfw3.h>
 
 #include <cstdint>
+#include <string>
 
 #include "Common/logger.h"
 
@@ -97,52 +98,83 @@ namespace
     {
         return static_cast<GLuint>(handle);
     }
-}
 
-GLenum to_gl_texture_target(const RHITextureDimension dimension)
-{
-    return dimension == RHITextureDimension::Cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
-}
-
-void to_gl_texture_format(const RHITextureFormat format, GLint& internal_format, GLenum& pixel_format)
-{
-    switch (format)
+    GLenum to_gl_texture_target(const RHITextureDimension dimension)
     {
-    case RHITextureFormat::R8: internal_format = GL_R8; pixel_format = GL_RED; break;
-    case RHITextureFormat::RGB8: internal_format = GL_RGB8; pixel_format = GL_RGB; break;
-    case RHITextureFormat::RGBA8: internal_format = GL_RGBA8; pixel_format = GL_RGBA; break;
-    }
-}
-
-GLenum to_gl_address_mode(const RHIAddressMode mode)
-{
-    switch (mode)
-    {
-    case RHIAddressMode::Repeat: return GL_REPEAT;
-    case RHIAddressMode::ClampToEdge: return GL_CLAMP_TO_EDGE;
-    case RHIAddressMode::ClampToBorder: return GL_CLAMP_TO_BORDER;
-    }
-    return GL_REPEAT;
-}
-
-GLenum to_gl_filter(const RHIFilter filter)
-{
-    return filter == RHIFilter::Nearest ? GL_NEAREST : GL_LINEAR;
-}
-
-GLenum to_gl_min_filter(const RHISamplerDescriptor& desc)
-{
-    if (desc.mipmap_mode == RHIMipmapMode::None)
-    {
-        return to_gl_filter(desc.min_filter);
+        return dimension == RHITextureDimension::Cube ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
     }
 
-    const GLenum base = to_gl_filter(desc.min_filter);
-    if (desc.mipmap_mode == RHIMipmapMode::Nearest)
+    void to_gl_texture_format(const RHITextureFormat format, GLint& internal_format, GLenum& pixel_format)
     {
-        return base == GL_NEAREST ? GL_NEAREST_MIPMAP_NEAREST : GL_LINEAR_MIPMAP_NEAREST;
+        switch (format)
+        {
+        case RHITextureFormat::R8: internal_format = GL_R8; pixel_format = GL_RED; break;
+        case RHITextureFormat::RGB8: internal_format = GL_RGB8; pixel_format = GL_RGB; break;
+        case RHITextureFormat::RGBA8: internal_format = GL_RGBA8; pixel_format = GL_RGBA; break;
+        }
     }
-    return base == GL_NEAREST ? GL_NEAREST_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_LINEAR;
+
+    GLenum to_gl_address_mode(const RHIAddressMode mode)
+    {
+        switch (mode)
+        {
+        case RHIAddressMode::Repeat: return GL_REPEAT;
+        case RHIAddressMode::ClampToEdge: return GL_CLAMP_TO_EDGE;
+        case RHIAddressMode::ClampToBorder: return GL_CLAMP_TO_BORDER;
+        }
+        return GL_REPEAT;
+    }
+
+    GLenum to_gl_filter(const RHIFilter filter)
+    {
+        return filter == RHIFilter::Nearest ? GL_NEAREST : GL_LINEAR;
+    }
+
+    GLenum to_gl_min_filter(const RHISamplerDescriptor& desc)
+    {
+        if (desc.mipmap_mode == RHIMipmapMode::None)
+        {
+            return to_gl_filter(desc.min_filter);
+        }
+
+        const GLenum base = to_gl_filter(desc.min_filter);
+        if (desc.mipmap_mode == RHIMipmapMode::Nearest)
+        {
+            return base == GL_NEAREST ? GL_NEAREST_MIPMAP_NEAREST : GL_LINEAR_MIPMAP_NEAREST;
+        }
+        return base == GL_NEAREST ? GL_NEAREST_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_LINEAR;
+    }
+
+    GLenum to_gl_shader_stage(const RHIShaderStage stage)
+    {
+        switch (stage)
+        {
+            case RHIShaderStage::Vertex: return GL_VERTEX_SHADER;
+            case RHIShaderStage::Geometry: return GL_GEOMETRY_SHADER;
+            case RHIShaderStage::Fragment: return GL_FRAGMENT_SHADER;
+            case RHIShaderStage::Compute: return GL_COMPUTE_SHADER;
+            case RHIShaderStage::TessControl: return GL_TESS_CONTROL_SHADER;
+            case RHIShaderStage::TessEval: return GL_TESS_EVALUATION_SHADER;
+            case RHIShaderStage::Count: break;
+        }
+        return 0;
+    }
+
+    GLenum to_gl_depth_compare(const RHIDepthCompare compare)
+    {
+        switch (compare)
+        {
+            case RHIDepthCompare::Never: return GL_NEVER;
+            case RHIDepthCompare::Less: return GL_LESS;
+            case RHIDepthCompare::Equal: return GL_EQUAL;
+            case RHIDepthCompare::LessEqual: return GL_LEQUAL;
+            case RHIDepthCompare::Greater: return GL_GREATER;
+            case RHIDepthCompare::NotEqual: return GL_NOTEQUAL;
+            case RHIDepthCompare::GreaterEqual: return GL_GEQUAL;
+            case RHIDepthCompare::Always: return GL_ALWAYS;
+        }
+        return GL_LESS;
+    }
 }
 
 bool OpenGLBackend::initialize(GLFWwindow* window)
@@ -377,4 +409,192 @@ void OpenGLBackend::destroy_sampler(const std::uint64_t handle)
 void OpenGLBackend::bind_sampler(const std::uint64_t handle, const std::uint32_t slot)
 {
     glBindSampler(slot, to_gl_handle(handle));
+}
+
+std::uint64_t OpenGLBackend::create_shader_module(const RHIShaderStage stage, const char* source, const char* debug_name)
+{
+    const GLenum gl_stage = to_gl_shader_stage(stage);
+    if (!gl_stage || !source)
+    {
+        return 0;
+    }
+
+    const GLuint shader = glCreateShader(gl_stage);
+    glShaderSource(shader, 1, &source, nullptr);
+    glCompileShader(shader);
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+
+    if (compiled != GL_TRUE)
+    {
+        GLint log_length = 0;
+        glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &log_length);
+        std::string log(static_cast<std::size_t>(log_length), '\0');
+        glGetShaderInfoLog(shader, log_length, nullptr, log.data());
+        B3D_LOG_ERROR("Shader module '%s' failed to compile:\n%s", debug_name ? debug_name : "unnamed", log.c_str());
+        glDeleteShader(shader);
+        return 0;
+    }
+    
+    if (debug_name && *debug_name)
+    {
+        glObjectLabel(GL_SHADER, shader, -1, debug_name);
+    }
+
+    return shader;
+}
+
+void OpenGLBackend::destroy_shader_module(const std::uint64_t handle)
+{
+    if (const GLuint shader = to_gl_handle(handle))
+    {
+        glDeleteShader(shader);
+    }
+}
+
+std::uint64_t OpenGLBackend::create_pipeline(const RHIPipelineDescriptor& desc)
+{
+    bool has_compute = false;
+    bool has_vertex = false;
+    bool has_fragment = false;
+
+    for (std::size_t index = 0; index < desc.shader_modules.size(); ++index)
+    {
+        const auto handle = desc.shader_modules[index];
+        has_compute |= index == static_cast<std::size_t>(RHIShaderStage::Compute) && handle != 0;
+        has_vertex |= index == static_cast<std::size_t>(RHIShaderStage::Vertex) && handle != 0;
+        has_fragment |= index == static_cast<std::size_t>(RHIShaderStage::Fragment) && handle != 0;
+    }
+    if ((desc.type == RHIPipelineType::Compute && !has_compute)
+        || (desc.type == RHIPipelineType::Graphics && (!has_vertex || !has_fragment)))
+    {
+        B3D_LOG_ERROR("Pipeline '%s' is missing required shader stages.", desc.debug_name.empty() ? "unnamed" : desc.debug_name.c_str());
+        return 0;
+    }
+
+    const GLuint program = glCreateProgram();
+    for (const auto shader : desc.shader_modules)
+    {
+        if (shader)
+        {
+            glAttachShader(program, to_gl_handle(shader));
+        }
+    }
+
+    glLinkProgram(program);
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+
+    if (linked != GL_TRUE)
+    {
+        GLint log_length = 0;
+        glGetProgramiv(program, GL_INFO_LOG_LENGTH, &log_length);
+        std::string log(static_cast<std::size_t>(log_length), '\0');
+        glGetProgramInfoLog(program, log_length, nullptr, log.data());
+        B3D_LOG_ERROR("Pipeline '%s' failed to link:\n%s", desc.debug_name.empty() ? "unnamed" : desc.debug_name.c_str(), log.c_str());
+        glDeleteProgram(program);
+        return 0;
+    }
+    for (const auto shader : desc.shader_modules)
+    {
+        if (shader)
+        {
+            glDetachShader(program, to_gl_handle(shader));
+        }
+    }
+
+    if (!desc.debug_name.empty())
+    {
+        glObjectLabel(GL_PROGRAM, program, -1, desc.debug_name.c_str());
+    }
+
+    return program;
+}
+
+void OpenGLBackend::destroy_pipeline(const std::uint64_t handle)
+{
+    if (const GLuint program = to_gl_handle(handle))
+    {
+        glDeleteProgram(program);
+    }
+}
+
+void OpenGLBackend::bind_pipeline(const std::uint64_t handle, const RHIPipelineDescriptor& desc)
+{
+    glUseProgram(to_gl_handle(handle));
+
+    if (desc.type == RHIPipelineType::Compute)
+    {
+        return;
+    }
+    if (desc.depth_test)
+    {
+        glEnable(GL_DEPTH_TEST);
+    }
+    else
+    {
+        glDisable(GL_DEPTH_TEST);
+    }
+
+    glDepthMask(desc.depth_write ? GL_TRUE : GL_FALSE);
+    glDepthFunc(to_gl_depth_compare(desc.depth_compare));
+
+    if (desc.cull_mode == RHICullMode::None)
+    {
+        glDisable(GL_CULL_FACE);
+    }
+    else
+    {
+        glEnable(GL_CULL_FACE);
+        glCullFace(desc.cull_mode == RHICullMode::Front ? GL_FRONT : GL_BACK);
+    }
+
+    switch (desc.blend_mode)
+    {
+        case RHIBlendMode::Disabled:
+            glDisable(GL_BLEND);
+            break;
+        case RHIBlendMode::Alpha:
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            break;
+        case RHIBlendMode::Additive:
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_ONE, GL_ONE);
+            break;
+    }
+}
+
+void OpenGLBackend::set_uniform(const std::uint64_t pipeline, const char* name, const RHIUniformType type, const void* data, const std::uint32_t count)
+{
+    const GLuint program = to_gl_handle(pipeline);
+    const GLint location = glGetUniformLocation(program, name);
+
+    if (location < 0)
+    {
+        return; // Uniform may be optimized out for this program if it does not exist.
+    }
+    switch (type)
+    {
+        case RHIUniformType::Bool:
+            glProgramUniform1iv(program, location, count, static_cast<const GLint*>(data)); break;
+        case RHIUniformType::Int:
+            glProgramUniform1iv(program, location, count, static_cast<const GLint*>(data)); break;
+        case RHIUniformType::UInt:
+            glProgramUniform1uiv(program, location, count, static_cast<const GLuint*>(data)); break;
+        case RHIUniformType::Float:
+            glProgramUniform1fv(program, location, count, static_cast<const GLfloat*>(data)); break;
+        case RHIUniformType::Vec2:
+            glProgramUniform2fv(program, location, count, static_cast<const GLfloat*>(data)); break;
+        case RHIUniformType::Vec3:
+            glProgramUniform3fv(program, location, count, static_cast<const GLfloat*>(data)); break;
+        case RHIUniformType::Vec4:
+            glProgramUniform4fv(program, location, count, static_cast<const GLfloat*>(data)); break;
+        case RHIUniformType::Mat2:
+            glProgramUniformMatrix2fv(program, location, count, GL_FALSE, static_cast<const GLfloat*>(data)); break;
+        case RHIUniformType::Mat3:
+            glProgramUniformMatrix3fv(program, location, count, GL_FALSE, static_cast<const GLfloat*>(data)); break;
+        case RHIUniformType::Mat4:
+            glProgramUniformMatrix4fv(program, location, count, GL_FALSE, static_cast<const GLfloat*>(data)); break;
+    }
 }

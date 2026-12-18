@@ -25,6 +25,7 @@ THE SOFTWARE.
 #pragma once
 
 #include <cstdint>
+#include <array>
 #include <stdexcept>
 #include <string>
 
@@ -110,6 +111,85 @@ struct RHISamplerDescriptor
     RHIMipmapMode mipmap_mode = RHIMipmapMode::None;
 };
 
+enum class RHIShaderStage : std::uint8_t
+{
+    Vertex,
+    Geometry,
+    Fragment,
+    Compute,
+    TessControl,
+    TessEval,
+    Count
+};
+
+enum class RHIPipelineType : std::uint8_t
+{
+    Graphics,
+    Compute
+};
+
+enum class RHITopology : std::uint8_t
+{
+    Triangles,
+    Lines,
+    Points,
+    TriangleStrip,
+    LineStrip
+};
+
+enum class RHICullMode : std::uint8_t
+{
+    None,
+    Front,
+    Back
+};
+
+enum class RHIBlendMode : std::uint8_t
+{
+    Disabled,
+    Alpha,
+    Additive
+};
+
+enum class RHIDepthCompare : std::uint8_t
+{
+    Never,
+    Less,
+    Equal,
+    LessEqual,
+    Greater,
+    NotEqual,
+    GreaterEqual,
+    Always
+};
+
+enum class RHIUniformType : std::uint8_t
+{
+    Bool,
+    Int,
+    UInt,
+    Float,
+    Vec2,
+    Vec3,
+    Vec4,
+    Mat2,
+    Mat3,
+    Mat4
+};
+
+struct RHIPipelineDescriptor
+{
+    std::string debug_name;
+    RHIPipelineType type = RHIPipelineType::Graphics;
+    std::array<std::uint64_t, static_cast<std::size_t>(RHIShaderStage::Count)> shader_modules {};
+    RHITopology topology = RHITopology::Triangles;
+    RHICullMode cull_mode = RHICullMode::Back;
+    RHIBlendMode blend_mode = RHIBlendMode::Disabled;
+    bool depth_test = true;
+    bool depth_write = true;
+    RHIDepthCompare depth_compare = RHIDepthCompare::Less;
+};
+
 enum class RHIBackendType
 {
     OpenGL,
@@ -172,6 +252,15 @@ public:
     virtual void destroy_sampler(std::uint64_t handle) = 0;
     virtual void bind_sampler(std::uint64_t handle, std::uint32_t slot) = 0;
 
+    // Shader modules and pipeline state
+    virtual std::uint64_t create_shader_module(RHIShaderStage stage, const char* source, const char* debug_name) = 0;
+    virtual void destroy_shader_module(std::uint64_t handle) = 0;
+    virtual std::uint64_t create_pipeline(const RHIPipelineDescriptor& desc) = 0;
+    virtual void destroy_pipeline(std::uint64_t handle) = 0;
+    virtual void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& desc) = 0;
+    virtual void set_uniform(std::uint64_t pipeline, const char* name, RHIUniformType type, const void* data, std::uint32_t count) = 0;
+
+
     static void set_active(RHIBackend* backend) { s_active_backend = backend; };
     static RHIBackend& active() { if (!s_active_backend) { throw std::runtime_error("No active RHI backend."); } return *s_active_backend;};
 
@@ -179,5 +268,5 @@ protected:
     RHIBackend() = default;
 
 private:
-    static RHIBackend* s_active_backend;
+    inline static RHIBackend* s_active_backend = nullptr;
 };

@@ -37,10 +37,11 @@ namespace RHI
     {
     public:
         explicit RHISampler(const RHISamplerDescriptor& sampler_descriptor, const char* debug_name = nullptr);
-        ~RHISampler();
         RHISampler(const RHISampler&) = delete;
-        RHISampler& operator=(const RHISampler&) = delete;
         RHISampler(RHISampler&& other) noexcept;
+        ~RHISampler();
+
+        RHISampler& operator=(const RHISampler&) = delete;
         RHISampler& operator=(RHISampler&& other) noexcept;
 
         void bind(std::uint32_t slot) const;

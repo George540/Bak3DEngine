@@ -69,14 +69,17 @@ namespace RHI
         }
     }
 
-    RHITexture::~RHITexture() { reset(); }
-
     RHITexture::RHITexture(RHITexture&& other) noexcept :
         m_handle(std::exchange(other.m_handle, 0)),
         m_dimension(other.m_dimension),
         m_width(other.m_width),
         m_height(other.m_height)
     {
+    }
+
+    RHITexture::~RHITexture()
+    {
+        reset();
     }
 
     RHITexture& RHITexture::operator=(RHITexture&& other) noexcept
@@ -92,15 +95,6 @@ namespace RHI
         return *this;
     }
 
-    void RHITexture::reset()
-    {
-        if (m_handle)
-        {
-            RHIBackend::active().destroy_texture(m_handle);
-            m_handle = 0;
-        }
-    }
-
     void RHITexture::bind(const std::uint32_t slot) const
     {
         RHIBackend::active().bind_texture(m_handle, m_dimension, slot);
@@ -109,5 +103,14 @@ namespace RHI
     void RHITexture::unbind(const RHITextureDimension dimension, const std::uint32_t slot)
     {
         RHIBackend::active().unbind_texture(dimension, slot);
+    }
+
+    void RHITexture::reset()
+    {
+        if (m_handle)
+        {
+            RHIBackend::active().destroy_texture(m_handle);
+            m_handle = 0;
+        }
     }
 }

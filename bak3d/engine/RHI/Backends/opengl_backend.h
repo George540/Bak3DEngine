@@ -26,6 +26,11 @@ THE SOFTWARE.
 
 #include "rhi_backend.h"
 
+/**
+ * OpenGL RHI backend. OpenGL is much simpler and is immediate-mode.
+ * OpenGL compiles shaders into a GL shader object and links shaders into a program
+ * and applies state when pipeline is bound.
+ */
 class OpenGLBackend final : public RHIBackend
 {
 public:
@@ -58,6 +63,14 @@ public:
     std::uint64_t create_sampler(const RHISamplerDescriptor& desc, const char* debug_name) override;
     void destroy_sampler(std::uint64_t handle) override;
     void bind_sampler(std::uint64_t handle, std::uint32_t slot) override;
+
+    // Shader modules, pipelines and generic bindings
+    std::uint64_t create_shader_module(RHIShaderStage stage, const char* source, const char* debug_name) override;
+    void destroy_shader_module(std::uint64_t handle) override;
+    std::uint64_t create_pipeline(const RHIPipelineDescriptor& desc) override;
+    void destroy_pipeline(std::uint64_t handle) override;
+    void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& desc) override;
+    void set_uniform(std::uint64_t pipeline, const char* name, RHIUniformType type, const void* data, std::uint32_t count) override;
 
 private:
     RHICapabilities m_capabilities;

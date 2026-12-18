@@ -37,10 +37,12 @@ namespace RHI
     {
     public:
         explicit RHITexture(const RHITextureDescriptor& texture_descriptor);
-        ~RHITexture();
         RHITexture(const RHITexture&) = delete;
+        RHITexture(RHITexture&& other) noexcept;\
+
+        ~RHITexture();
+        
         RHITexture& operator=(const RHITexture&) = delete;
-        RHITexture(RHITexture&& other) noexcept;
         RHITexture& operator=(RHITexture&& other) noexcept;
 
         void bind(std::uint32_t slot) const;
@@ -53,6 +55,7 @@ namespace RHI
 
     private:
         void reset();
+
         std::uint64_t m_handle = 0;
         RHITextureDimension m_dimension = RHITextureDimension::Texture2D;
         std::uint32_t m_width = 0;
