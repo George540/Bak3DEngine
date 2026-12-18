@@ -32,6 +32,7 @@ THE SOFTWARE.
 #include <glm/gtc/type_ptr.hpp>
 
 #include "RHI/Backends/opengl_backend.h"
+#include "RHI/Platform/glfw_surface.h"
 
 #include "imgui.h"
 
@@ -80,7 +81,7 @@ void Renderer::initialize()
 {
 	r_window = EventManager::get_window();
 	r_backend = make_unique<OpenGLBackend>();
-	if (!r_backend->initialize(r_window))
+	if (!r_backend->initialize(make_rhi_glfw_surface(r_window, EventManager::get_window_width(), EventManager::get_window_height())))
 	{
 		B3D_LOG_ERROR("Failed to initialize the rendering backend.");
 		exit(-1);

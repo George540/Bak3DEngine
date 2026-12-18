@@ -29,6 +29,8 @@ THE SOFTWARE.
 
 #include "rhi_backend.h"
 
+struct GLFWwindow;
+
 /**
  * OpenGL RHI backend. OpenGL is much simpler and is immediate-mode.
  * OpenGL compiles shaders into a GL shader object and links shaders into a program
@@ -37,7 +39,7 @@ THE SOFTWARE.
 class OpenGLBackend final : public RHIBackend
 {
 public:
-    bool initialize(GLFWwindow* window) override;
+    bool initialize(const RHISurfaceDescriptor& surface) override;
     void shutdown() override;
 
     RHIBackendType get_type() const override { return RHIBackendType::OpenGL; }
@@ -65,6 +67,12 @@ public:
     std::uint64_t get_render_target_depth_attachment(std::uint64_t handle) const override;
     void resolve_render_target(std::uint64_t source, std::uint64_t destination, std::uint32_t width, std::uint32_t height) override;
     void bind_render_target_layer(std::uint64_t handle, std::uint32_t layer) override;
+
+    std::uint64_t create_swapchain(const RHISwapchainDescriptor& swapchain_descriptor) override;
+    void destroy_swapchain(std::uint64_t handle) override;
+    void resize_swapchain(std::uint64_t handle, std::uint32_t width, std::uint32_t height) override;
+    std::uint32_t acquire_next_image(std::uint64_t handle) override;
+    void present(std::uint64_t handle) override;
 
     // Textures
     std::uint64_t create_texture(const RHITextureDescriptor& desc) override;
@@ -113,10 +121,19 @@ private:
         std::uint32_t depth_renderbuffer = 0;
     };
 
+    struct SwapchainData
+    {
+        RHISwapchainDescriptor descriptor;
+        bool image_acquired = false;
+    };
+
     void build_render_target(RenderTargetData& target);
     void release_render_target_attachments(RenderTargetData& target, bool preserve_owned_depth = false);
 
     RHICapabilities m_capabilities;
+    GLFWwindow* m_window = nullptr; // Borrowed from the platform layer
     std::unordered_map<std::uint64_t, RenderTargetData> m_render_targets;
     std::uint64_t m_next_render_target_handle = 1;
+    std::unordered_map<std::uint64_t, SwapchainData> m_swapchains;
+    std::uint64_t m_next_swapchain_handle = 1;
 };

@@ -212,20 +212,22 @@ namespace
     }
 }
 
-bool OpenGLBackend::initialize(GLFWwindow* window)
+bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
 {
-    if (!window)
+    if (surface.platform != RHISurfacePlatform::GLFW || !surface.native_window)
     {
-        B3D_LOG_ERROR("OpenGL backend requires a valid window with a current context.");
+        B3D_LOG_ERROR("OpenGL backend requires a GLFW surface with a valid native window.");
         return false;
     }
 
+    auto* window = static_cast<GLFWwindow*>(surface.native_window);
     glfwMakeContextCurrent(window);
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)))
     {
         B3D_LOG_ERROR("Failed to initialize GLAD.");
         return false;
     }
+    m_window = window;
     RHIBackend::set_active(this);
 
     initialize_debug_output();
@@ -256,6 +258,8 @@ bool OpenGLBackend::initialize(GLFWwindow* window)
 void OpenGLBackend::shutdown()
 {
     RHIBackend::set_active(nullptr);
+    m_window = nullptr;
+    m_swapchains.clear();
     m_capabilities = {};
 }
 
@@ -751,6 +755,91 @@ void OpenGLBackend::bind_render_target_layer(const std::uint64_t handle, const s
     glViewport(0, 0, static_cast<GLsizei>(found->second.render_target_descriptor.width), static_cast<GLsizei>(found->second.render_target_descriptor.height));
 }
 
+std::uint64_t OpenGLBackend::create_swapchain(const RHISwapchainDescriptor& swapchain_descriptor)
+{
+    if (!m_window)
+    {
+        throw std::logic_error("Initialize the OpenGL backend with a platform surface before creating a swapchain.");
+    }
+    if (!swapchain_descriptor.width || !swapchain_descriptor.height || !swapchain_descriptor.image_count)
+    {
+        throw std::invalid_argument("Swapchain dimensions and image count must be non-zero.");
+    }
+
+    glfwMakeContextCurrent(m_window);
+    glfwSwapInterval(swapchain_descriptor.present_mode == RHIPresentMode::VSync ? 1 : 0);
+
+    const std::uint64_t handle = m_next_swapchain_handle++;
+    m_swapchains.emplace(handle, SwapchainData{ .descriptor = swapchain_descriptor, .image_acquired = false });
+
+    return handle;
+}
+
+void OpenGLBackend::destroy_swapchain(const std::uint64_t handle)
+{
+    m_swapchains.erase(handle);
+}
+
+void OpenGLBackend::resize_swapchain(const std::uint64_t handle, const std::uint32_t width, const std::uint32_t height)
+{
+    const auto found_swapchain = m_swapchains.find(handle);
+
+    if (found_swapchain == m_swapchains.end())
+    {
+        throw std::invalid_argument("Swapchain handle does not exist.");
+    }
+    if (found_swapchain->second.image_acquired)
+    {
+        throw std::logic_error("Present the acquired swapchain image before resizing.");
+    }
+    if (!width || !height)
+    {
+            return;
+    }
+
+    found_swapchain->second.descriptor.width = width;
+    found_swapchain->second.descriptor.height = height;
+}
+
+std::uint32_t OpenGLBackend::acquire_next_image(const std::uint64_t handle)
+{
+    const auto found_swapchain = m_swapchains.find(handle);
+    if (found_swapchain == m_swapchains.end())
+    {
+        throw std::invalid_argument("Swapchain handle does not exist.");
+    }
+    if (found_swapchain->second.image_acquired)
+    {
+        throw std::logic_error("A swapchain image is already acquired.");
+    }
+
+    // OpenGL exposes the default framebuffer directly, so there is no acquire step.
+    found_swapchain->second.image_acquired = true;
+
+    return 0;
+}
+
+void OpenGLBackend::present(const std::uint64_t handle)
+{
+    const auto found_swapchain = m_swapchains.find(handle);
+
+    if (found_swapchain == m_swapchains.end())
+    {
+        throw std::invalid_argument("Swapchain handle does not exist.");
+    }
+    if (!found_swapchain->second.image_acquired)
+    {
+        throw std::logic_error("Acquire a swapchain image before presenting.");
+    }
+    if (!m_window)
+    {
+        throw std::logic_error("The platform window for this swapchain is no longer available.");
+    }
+
+    glfwSwapBuffers(m_window);
+    found_swapchain->second.image_acquired = false;
+}
+
 std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
 {
     GLint internal_format = 0;
@@ -1056,12 +1145,35 @@ void OpenGLBackend::set_uniform(const std::uint64_t pipeline, const char* name, 
 
 void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass_descriptor)
 {
+    if (render_pass_descriptor.swapchain != 0 && render_pass_descriptor.render_target != 0)
+    {
+        throw std::invalid_argument("A render pass cannot target both a swapchain and an offscreen render target.");
+    }
+
     GLuint framebuffer = 0;
     std::uint32_t color_attachment_count = render_pass_descriptor.color_attachment_count;
+
+    // Validation
+    if (render_pass_descriptor.swapchain != 0)
+    {
+        const auto swapchain = m_swapchains.find(render_pass_descriptor.swapchain);
+        if (swapchain == m_swapchains.end())
+        {
+            throw std::invalid_argument("Render pass references an unknown swapchain.");
+        }
+        if (!swapchain->second.image_acquired)
+        {
+            throw std::logic_error("Acquire a swapchain image before rendering to it.");
+        }
+    }
     if (render_pass_descriptor.render_target != 0)
     {
         const auto target = m_render_targets.find(render_pass_descriptor.render_target);
-        if (target == m_render_targets.end()) throw std::invalid_argument("Render pass references an unknown render target.");
+        if (target == m_render_targets.end())
+        {
+            throw std::invalid_argument("Render pass references an unknown render target.");
+        }
+
         framebuffer = target->second.framebuffer;
         color_attachment_count = static_cast<std::uint32_t>(target->second.color_attachments.size());
     }

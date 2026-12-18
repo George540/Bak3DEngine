@@ -30,8 +30,6 @@ THE SOFTWARE.
 #include <string>
 #include <vector>
 
-struct GLFWwindow;
-
 enum class RHIBufferTarget : std::uint8_t
 {
     Vertex,
@@ -280,6 +278,7 @@ struct RHIRenderPassDescriptor
 {
     std::string debug_name;
     std::uint64_t render_target = 0; // 0 represents the swapchain/back buffer.
+    std::uint64_t swapchain = 0; // Optional explicit surface selection when rendering to the back buffer.
     std::uint32_t width = 0;
     std::uint32_t height = 0;
     RHIClearFlags clear_flags = RHIClearFlags::None;
@@ -341,6 +340,44 @@ enum class RHIBackendType
     Metal4
 };
 
+enum class RHISurfacePlatform : std::uint8_t
+{
+    GLFW,
+    Win32,
+    X11,
+    Wayland,
+    Cocoa,
+    MetalLayer
+};
+
+/** Native window/surface data supplied by the platform layer. The RHI does not create windows or process input. */
+struct RHISurfaceDescriptor
+{
+    RHISurfacePlatform platform = RHISurfacePlatform::GLFW;
+    void* native_window = nullptr;
+    void* native_display = nullptr;
+    void* native_layer = nullptr;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+};
+
+enum class RHIPresentMode : std::uint8_t
+{
+    VSync,
+    Immediate,
+    Mailbox
+};
+
+struct RHISwapchainDescriptor
+{
+    std::string debug_name;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    std::uint32_t image_count = 3; // Desired back-buffer count (if not chosen internally by API). Triple-buffered by default.
+    RHITextureFormat color_format = RHITextureFormat::RGBA8;
+    RHIPresentMode present_mode = RHIPresentMode::VSync;
+};
+
 struct RHICapabilities
 {
     std::string device_name;
@@ -366,7 +403,7 @@ public:
     RHIBackend(const RHIBackend&) = delete;
     RHIBackend& operator=(const RHIBackend&) = delete;
 
-    virtual bool initialize(GLFWwindow* window) = 0;
+    virtual bool initialize(const RHISurfaceDescriptor& surface) = 0;
     virtual void shutdown() = 0;
 
     virtual RHIBackendType get_type() const = 0;
@@ -394,6 +431,13 @@ public:
     virtual std::uint64_t get_render_target_depth_attachment(std::uint64_t handle) const = 0;
     virtual void resolve_render_target(std::uint64_t source, std::uint64_t destination, std::uint32_t width, std::uint32_t height) = 0;
     virtual void bind_render_target_layer(std::uint64_t handle, std::uint32_t layer) = 0;
+
+    // Presentation (GL maps this to the window's default framebuffer and buffer swap).
+    virtual std::uint64_t create_swapchain(const RHISwapchainDescriptor& desc) = 0;
+    virtual void destroy_swapchain(std::uint64_t handle) = 0;
+    virtual void resize_swapchain(std::uint64_t handle, std::uint32_t width, std::uint32_t height) = 0;
+    virtual std::uint32_t acquire_next_image(std::uint64_t handle) = 0;
+    virtual void present(std::uint64_t handle) = 0;
 
     // Texture operations
     virtual std::uint64_t create_texture(const RHITextureDescriptor& desc) = 0;
