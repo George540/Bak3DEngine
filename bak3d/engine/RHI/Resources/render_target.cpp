@@ -106,10 +106,11 @@ namespace RHI
     {
         switch (m_descriptor.depth_type)
         {
-            case RHIDepthAttachmentType::Texture2D: return RHITextureDimension::Texture2D;
+            case RHIDepthAttachmentType::Texture2D: return RHITextureDimension::Texture2D; 
             case RHIDepthAttachmentType::Texture2DArray: return RHITextureDimension::Texture2DArray;
             case RHIDepthAttachmentType::CubeArray: return RHITextureDimension::CubeArray;
             case RHIDepthAttachmentType::SharedTexture: return RHITextureDimension::Texture2D;
+            case RHIDepthAttachmentType::None:
             default: throw std::logic_error("Render target does not expose a sampleable depth texture.");
         }
     }

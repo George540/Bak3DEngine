@@ -34,6 +34,8 @@ THE SOFTWARE.
 
 #include "Common/logger.h"
 
+namespace RHI
+{
 namespace
 {
     #ifdef _DEBUG
@@ -1293,4 +1295,5 @@ void OpenGLBackend::copy_texture(const std::uint64_t source, const std::uint64_t
     const GLenum target = to_gl_texture_target(dimension);
     const GLsizei depth = dimension == RHITextureDimension::Cube ? 6 : 1;
     glCopyImageSubData(to_gl_handle(source), target, 0, 0, 0, 0, to_gl_handle(destination), target, 0, 0, 0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), depth);
+}
 }

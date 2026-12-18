@@ -33,20 +33,20 @@ THE SOFTWARE.
 
 namespace
 {
-    std::size_t uniform_type_size(const RHIUniformType type)
+    std::size_t uniform_type_size(const RHI::RHIUniformType type)
     {
         switch (type)
         {
-            case RHIUniformType::Bool: return sizeof(std::int32_t);
-            case RHIUniformType::Int: return sizeof(std::int32_t);
-            case RHIUniformType::UInt: return sizeof(std::uint32_t);
-            case RHIUniformType::Float: return sizeof(float);
-            case RHIUniformType::Vec2: return sizeof(float) * 2;
-            case RHIUniformType::Vec3: return sizeof(float) * 3;
-            case RHIUniformType::Vec4: return sizeof(float) * 4;
-            case RHIUniformType::Mat2: return sizeof(float) * 4;
-            case RHIUniformType::Mat3: return sizeof(float) * 9;
-            case RHIUniformType::Mat4: return sizeof(float) * 16;
+            case RHI::RHIUniformType::Bool: return sizeof(std::int32_t);
+            case RHI::RHIUniformType::Int: return sizeof(std::int32_t);
+            case RHI::RHIUniformType::UInt: return sizeof(std::uint32_t);
+            case RHI::RHIUniformType::Float: return sizeof(float);
+            case RHI::RHIUniformType::Vec2: return sizeof(float) * 2;
+            case RHI::RHIUniformType::Vec3: return sizeof(float) * 3;
+            case RHI::RHIUniformType::Vec4: return sizeof(float) * 4;
+            case RHI::RHIUniformType::Mat2: return sizeof(float) * 4;
+            case RHI::RHIUniformType::Mat3: return sizeof(float) * 9;
+            case RHI::RHIUniformType::Mat4: return sizeof(float) * 16;
         }
         throw std::invalid_argument("Invalid RHI uniform type.");
     }

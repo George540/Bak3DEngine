@@ -65,6 +65,7 @@ private:
 	static std::unique_ptr<FrameBuffer> r_preview_fbo;
 
 	static RenderFrame r_frame;
+
 public:
 	static void initialize();
 	static void shutdown();

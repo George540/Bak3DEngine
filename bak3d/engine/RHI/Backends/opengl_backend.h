@@ -31,6 +31,8 @@ THE SOFTWARE.
 
 struct GLFWwindow;
 
+using namespace RHI;
+
 /**
  * OpenGL RHI backend. OpenGL is much simpler and is immediate-mode.
  * OpenGL compiles shaders into a GL shader object and links shaders into a program
@@ -137,3 +139,4 @@ private:
     std::unordered_map<std::uint64_t, SwapchainData> m_swapchains;
     std::uint64_t m_next_swapchain_handle = 1;
 };
+

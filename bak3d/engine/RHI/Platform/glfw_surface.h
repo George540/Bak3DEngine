@@ -31,10 +31,10 @@ struct GLFWwindow;
 /**
  * Adapts a platform-owned GLFW window to the RHI's opaque native-surface descriptor.
  */
-inline RHISurfaceDescriptor make_rhi_glfw_surface(GLFWwindow* window, const std::uint32_t width, const std::uint32_t height)
+inline RHI::RHISurfaceDescriptor make_rhi_glfw_surface(GLFWwindow* window, const std::uint32_t width, const std::uint32_t height)
 {
-    RHISurfaceDescriptor surface_descriptor;
-    surface_descriptor.platform = RHISurfacePlatform::GLFW;
+    RHI::RHISurfaceDescriptor surface_descriptor;
+    surface_descriptor.platform = RHI::RHISurfacePlatform::GLFW;
     surface_descriptor.native_window = static_cast<void*>(window);
     surface_descriptor.width = width;
     surface_descriptor.height = height;
