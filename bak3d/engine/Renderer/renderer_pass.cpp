@@ -28,7 +28,6 @@ THE SOFTWARE.
 
 #include "debug_scope.h"
 #include "light_renderer.h"
-#include "post_processor.h"
 #include "shadow_renderer.h"
 #include "renderer.h"
 #include "renderer_resources.h"
@@ -39,7 +38,12 @@ THE SOFTWARE.
 #include "Resources/texture.h"
 
 #include "Core/global_settings.h"
+
+#include "PostProcessor/post_processor.h"
+
 #include "Scene/scene_manager.h"
+
+using namespace std;
 
 namespace
 {

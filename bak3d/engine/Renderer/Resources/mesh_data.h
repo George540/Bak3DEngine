@@ -26,8 +26,6 @@ THE SOFTWARE.
 
 #include "Common/resource_data.h"
 
-#include "Core/global_definitions.h"
-
 #include "Renderer/bounding_volume.h"
 #include "Renderer/renderer_resource.h"
 #include "Renderer/Buffers/buffer.h"

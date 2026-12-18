@@ -487,7 +487,7 @@ bool ImGuiB3D::InteractableMultilineText(const std::string& label, const std::st
     const float width = ImGui::GetContentRegionAvail().x;
     const ImVec2 text_size = ImGui::CalcTextSize(log_buffer, nullptr, false, width);
     const float min_height = ImGui::GetTextLineHeightWithSpacing();
-    const float dynamic_height = std::max(text_size.y + ImGui::GetStyle().FramePadding.y * 2.0f, min_height);
+    const float dynamic_height = max(text_size.y + ImGui::GetStyle().FramePadding.y * 2.0f, min_height);
 
     const bool result = ImGui::InputTextMultiline(text_label.c_str(), log_buffer, IM_ARRAYSIZE(log_buffer), ImVec2(width, dynamic_height), ImGuiInputTextFlags_ReadOnly | ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_NoHorizontalScroll);
 

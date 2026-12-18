@@ -27,8 +27,7 @@ THE SOFTWARE.
 #include <map>
 #include <variant>
 
-#include "global_definitions.h"
-
+#include "Common/common_definitions.h"
 #include "Common/logger.h"
 
 /*

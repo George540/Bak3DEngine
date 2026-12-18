@@ -26,6 +26,9 @@ THE SOFTWARE.
 
 #include "Core/global_settings.h"
 
+#include "Renderer/renderer_descriptors.h"
+#include "Renderer/Resources/shader.h"
+
 namespace
 {
     float normalize_value(const float raw_value, const float min, const float max, const float new_min = -1.0f, const float new_max = 1.0f)

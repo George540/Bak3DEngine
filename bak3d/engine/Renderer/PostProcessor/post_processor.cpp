@@ -25,13 +25,14 @@ THE SOFTWARE.
 #include "post_processor.h"
 
 #include "post_process_pass.h"
-#include "renderer.h"
-#include "renderer_resources.h"
-#include "Buffers/vertex_array.h"
-#include "Buffers/frame_buffer.h"
+
 #include "Common/logger.h"
+
 #include "Core/global_settings.h"
-#include "Input/event_manager.h" //@TODO: Remove this and use RenderView's data for width/height instead
+
+#include "Renderer/renderer.h"
+#include "Renderer/Buffers/frame_buffer.h"
+#include "Renderer/Resources/shader.h"
 
 using namespace std;
 
@@ -48,8 +49,9 @@ namespace
 void PostProcessor::initialize()
 {
     const GLuint depth_texture = Renderer::get_main_frame_buffer()->get_depth_texture();
-    m_fbo_a = make_unique<FrameBuffer>(EventManager::get_window_width(), EventManager::get_window_height(), depth_texture, "FrameBuffer_PP_A");
-    m_fbo_b = make_unique<FrameBuffer>(EventManager::get_window_width(), EventManager::get_window_height(), depth_texture, "FrameBuffer_PP_B");
+    const RenderView& render_view = Renderer::get_render_frame().view;
+    m_fbo_a = make_unique<FrameBuffer>(render_view.viewport_width, render_view.viewport_height, depth_texture, "FrameBuffer_PP_A");
+    m_fbo_b = make_unique<FrameBuffer>(render_view.viewport_width, render_view.viewport_height, depth_texture, "FrameBuffer_PP_B");
 
     // Register passes in execution order
     m_passes.push_back(make_unique<PostProcessPass_KernelEffect>(KernelEffectType::Sharpen));

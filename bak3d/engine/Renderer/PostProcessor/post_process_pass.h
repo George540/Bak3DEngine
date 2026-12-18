@@ -26,9 +26,9 @@ THE SOFTWARE.
 
 #include <glm/glm.hpp>
 
-#include "renderer_resources.h"
-#include "Core/global_definitions.h"
-#include "Resources/shader.h"
+#include "post_processor_definitions.h"
+
+#include "Renderer/renderer_resources.h"
 
 /*
  * Struct payload for general coloring post process settings

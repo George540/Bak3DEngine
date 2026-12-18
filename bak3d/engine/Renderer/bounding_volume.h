@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 #pragma once
 
+#include <glm/common.hpp>
+
 #include "renderer_descriptors.h"
 
 /**
@@ -50,7 +52,7 @@ public:
     [[nodiscard]] bool is_on_frustum(const RenderFrustum& frustum, const glm::mat4& model) const override
     {
         const glm::vec3 world_center = glm::vec3(model * glm::vec4(m_center, 1.0f));
-        const float max_scale = glm::max(glm::length(glm::vec3(model[0])), glm::max(glm::length(glm::vec3(model[1])), glm::length(glm::vec3(model[2]))));
+        const float max_scale = (glm::max)(glm::length(glm::vec3(model[0])), (glm::max)(glm::length(glm::vec3(model[1])), glm::length(glm::vec3(model[2]))));
         const float world_radius = m_radius * max_scale;
 
         for (const glm::vec4& plane : frustum.planes)

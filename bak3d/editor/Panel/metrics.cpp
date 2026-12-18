@@ -22,6 +22,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 =========================================================================== */
 
+#define GLFW_INCLUDE_NONE
+#include <glad/glad.h>
+
 #include "metrics.h"
 
 #include <algorithm>

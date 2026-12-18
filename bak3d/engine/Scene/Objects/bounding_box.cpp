@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 #include "bounding_box.h"
 
-#include "Core/global_definitions.h"
-
 #include "Renderer/renderer_resources.h"
 #include "Renderer/Resources/mesh_data.h"
 

@@ -28,8 +28,6 @@ THE SOFTWARE.
 
 #include "Common/logger.h"
 
-#include "Core/global_definitions.h"
-
 #include "Renderer/Resources/mesh_data.h"
 
 Axis::Axis(const MaterialRef& material)

@@ -24,7 +24,10 @@ THE SOFTWARE.
 
 #pragma once
 
+#include "glfw/src/internal.h"
+
 #include "renderer_resource.h"
+
 #include "Common/resource_data.h"
 #include "Common/resource_map.h"
 

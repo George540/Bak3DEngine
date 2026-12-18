@@ -212,6 +212,9 @@ message(STATUS "--- Executable Target ---")
 add_executable(bak3d ${BAK3D_SOURCES} ${SHADER_FILES})
 message(STATUS "  Target 'bak3d' created as executable")
 
+# Prevent Windows.h's min/max macros from breaking qualified calls such as glm::max.
+target_compile_definitions(bak3d PRIVATE NOMINMAX)
+
 target_include_directories(bak3d PRIVATE ${BAK3D_INCLUDE_DIRS})
 message(STATUS "  Include dirs: bak3d/, bak3d/engine/, bak3d/editor/")
 

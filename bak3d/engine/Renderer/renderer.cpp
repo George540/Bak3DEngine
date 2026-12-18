@@ -22,26 +22,33 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 =========================================================================== */
 
+#include "renderer.h"
+
 #include <iostream>
 #include <filesystem>
 
-#include "renderer.h"
+#include <GLFW/glfw3.h>
 
-#include "Input/event_manager.h"
+#include <glm/gtc/type_ptr.hpp>
+
+#include "RHI/opengl_backend.h"
 
 #include "imgui.h"
 
-#include <GLFW/glfw3.h>
-#include <glm/gtc/type_ptr.hpp>
-
 #include "debug_scope.h"
 #include "light_renderer.h"
-#include "post_processor.h"
 #include "renderer_pass.h"
 #include "renderer_resources.h"
 #include "shadow_renderer.h"
+
 #include "Common/logger.h"
+
+#include "Input/event_manager.h"
+
+#include "PostProcessor/post_processor.h"
+
 #include "Resources/mesh_data.h"
+
 #include "Scene/scene.h"
 #include "Scene/scene_manager.h"
 
@@ -49,6 +56,7 @@ using namespace std;
 
 // Renderer
 GLFWwindow* Renderer::r_window = nullptr;
+unique_ptr<RHIBackend> Renderer::r_backend;
 unique_ptr<MultisampleFrameBuffer> Renderer::r_msaa_fbo;
 unique_ptr<FrameBuffer> Renderer::r_viewport_fbo;
 unique_ptr<FrameBuffer> Renderer::r_game_view_fbo;
@@ -61,14 +69,8 @@ unique_ptr<WBOITFrameBuffer> Renderer::r_wboit_fbo;
 
 RenderFrame Renderer::r_frame;
 
-#ifdef _DEBUG
-constexpr bool IS_OPENGL_DEBUG_VERBOSE = false;
-#endif
-
 namespace
 {
-	vector<LightGPUData> m_scratch_payloads;
-
 	PagesData m_pages_data = PagesData();
 
 	MeshRef m_screen_quad;
@@ -77,47 +79,23 @@ namespace
 void Renderer::initialize()
 {
 	r_window = EventManager::get_window();
-
-	if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)))
+	r_backend = make_unique<OpenGLBackend>();
+	if (!r_backend->initialize(r_window))
 	{
-		B3D_LOG_ERROR("Failed to initialize GLAD");
+		B3D_LOG_ERROR("Failed to initialize the rendering backend.");
 		exit(-1);
 	}
-	B3D_LOG_INFO("Initializing GLAD context...");
-
-#ifdef _DEBUG
-	if (IS_OPENGL_DEBUG_VERBOSE)
-	{
-		glEnable(GL_DEBUG_OUTPUT);
-		glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS); // callback fires on the same thread/call stack that caused it
-		glDebugMessageCallback([](GLenum source, GLenum type, GLuint id, GLenum severity,
-								  GLsizei length, const GLchar* message, const void* userParam)
-		{
-			// Filter noisy notification-severity spam if desired
-			if (severity == GL_DEBUG_SEVERITY_LOW || severity == GL_DEBUG_SEVERITY_MEDIUM)
-			{
-				B3D_LOG_WARNING("[GL WARNING] type=0x%x id=%u severity=0x%x: %s", type, id, severity, message);
-			}
-			else if (severity == GL_DEBUG_SEVERITY_HIGH)
-			{
-				B3D_LOG_ERROR("[GL ERROR] type=0x%x id=%u severity=0x%x: %s", type, id, severity, message);
-			}
-			else if (GL_DEBUG_SEVERITY_NOTIFICATION)
-			{
-				B3D_LOG_INFO("[GL LOG] type=0x%x id=%u severity=0x%x: %s", type, id, severity, message);
-			}
-		}, nullptr);
-		glDebugMessageControl(GL_DONT_CARE, GL_DONT_CARE, GL_DONT_CARE, 0, nullptr, GL_TRUE);
-	}
-#endif
 
 	glfwSetFramebufferSizeCallback(r_window, on_framebuffer_size_callback);
 
-	// Somehow, glewInit triggers a glInvalidEnum... Let's ignore it
-	glGetError();
-
 	initialize_buffers();
-	query_gpu_limitations();
+	const RHICapabilities& capabilities = r_backend->get_capabilities();
+	B3D_LOG_WARNING("----------OpenGL Limitations----------");
+	B3D_LOG_WARNING("Maximum work groups: %d x %d x %d", capabilities.max_compute_work_group_count[0], capabilities.max_compute_work_group_count[1], capabilities.max_compute_work_group_count[2]);
+	B3D_LOG_WARNING("Maximum work group size: %d x %d x %d", capabilities.max_compute_work_group_size[0], capabilities.max_compute_work_group_size[1], capabilities.max_compute_work_group_size[2]);
+	B3D_LOG_WARNING("Maximum compute invocations: %d", capabilities.max_compute_work_group_invocations);
+	B3D_LOG_WARNING("Geometry shader limits: %d output vertices, %d output components, %d invocations", capabilities.max_geometry_output_vertices, capabilities.max_geometry_output_components, capabilities.max_geometry_shader_invocations);
+	B3D_LOG_WARNING("--------------------------------------");
 
 	LightRenderer::initialize();
 	ShadowRenderer::initialize();
@@ -285,6 +263,11 @@ void Renderer::shutdown()
 	r_gbuffer_fbo.reset();
 	r_wboit_fbo.reset();
 	r_preview_fbo.reset();
+	if (r_backend)
+	{
+		r_backend->shutdown();
+		r_backend.reset();
+	}
 }
 
 void Renderer::submit_frame(RenderFrame&& frame)
@@ -413,38 +396,4 @@ void Renderer::initialize_buffers()
 
 	// Pages Data (Debug View) Uniform Buffer: Store debug data for different debug views and other debugging options
 	r_debug_view_ubo = make_unique<UniformBuffer>(PAGES_DATA_SIZE, nullptr, 2, GL_DYNAMIC_DRAW);
-}
-
-void Renderer::query_gpu_limitations()
-{
-	int max_compute_work_group_count[3];
-	int max_compute_work_group_size[3];
-	int max_compute_work_group_invocations;
-
-	for (int index = 0; index < 3; ++index)
-	{
-		glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, index, &max_compute_work_group_count[index]);
-		glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, index, &max_compute_work_group_size[index]);
-	}
-	glGetIntegerv(GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS, &max_compute_work_group_invocations);
-
-	B3D_LOG_WARNING("----------OpenGL Limitations----------");
-
-	B3D_LOG_WARNING("Maximum number of work groups in X dimension %d", max_compute_work_group_count[0]);
-	B3D_LOG_WARNING("Maximum number of work groups in Y dimension %d", max_compute_work_group_count[1]);
-	B3D_LOG_WARNING("Maximum number of work groups in Z dimension %d", max_compute_work_group_count[2]);
-
-	B3D_LOG_WARNING("Maximum size of a work group in X dimension %d", max_compute_work_group_size[0]);
-	B3D_LOG_WARNING("Maximum size of a work group in Y dimension %d", max_compute_work_group_size[1]);
-	B3D_LOG_WARNING("Maximum size of a work group in Z dimension %d", max_compute_work_group_size[2]);
-
-	B3D_LOG_WARNING("Number of invocations in a single local work group\nthat may be dispatched to a compute shader: %d", max_compute_work_group_invocations);
-
-	int max_gs_vertices, max_gs_components, max_gs_invocations;
-	glGetIntegerv(GL_MAX_GEOMETRY_OUTPUT_VERTICES, &max_gs_vertices);
-	glGetIntegerv(GL_MAX_GEOMETRY_OUTPUT_COMPONENTS, &max_gs_components);
-	glGetIntegerv(GL_MAX_GEOMETRY_SHADER_INVOCATIONS, &max_gs_invocations);
-	B3D_LOG_WARNING("Geometry shader limits: %d max output vertices, %d max output components, %d max invocations", max_gs_vertices, max_gs_components, max_gs_invocations);
-
-	B3D_LOG_WARNING("----------OpenGL Limitations----------");
 }

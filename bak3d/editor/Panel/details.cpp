@@ -39,6 +39,7 @@ THE SOFTWARE.
 #include "Renderer/Resources/texture.h"
 
 #include "Scene/scene.h"
+#include "Scene/scene_definitions.h"
 #include "Scene/scene_manager.h"
 #include "Scene/Objects/Particle/particle_system.h"
 

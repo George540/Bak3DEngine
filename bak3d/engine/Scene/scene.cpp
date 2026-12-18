@@ -23,12 +23,12 @@ THE SOFTWARE.
 =========================================================================== */
 
 #include <filesystem>
+#include <ranges>
+
 #include <glm/ext.hpp>
 #include <glm/gtx/matrix_decompose.hpp>
 
 #include "scene.h"
-
-#include <ranges>
 
 #include "editor.h"
 
@@ -52,7 +52,7 @@ using namespace std;
 
 namespace
 {
-    constexpr float FRAMING_MARGIN = 1.15f; // padding around the resource
+    constexpr float ASSET_FRAMING_MARGIN = 1.15f; // padding around the resource
     constexpr float HALF_FOV_RADIANS = glm::radians(DEFAULT_CAMERA_FOV * 0.5f);
 
     bool is_previewable_shader(const ShaderRef& shader)
@@ -536,8 +536,8 @@ void Scene::frame_camera_on_meshes() const
         {
             const glm::vec3 sign((corner & 1) ? 1.0f : -1.0f, (corner & 2) ? 1.0f : -1.0f, (corner & 4) ? 1.0f : -1.0f);
             const glm::vec3 p = glm::vec3(model * glm::vec4(box.get_center() + sign * box.get_extents(), 1.0f));
-            min_p = glm::min(min_p, p);
-            max_p = glm::max(max_p, p);
+            min_p = (glm::min)(min_p, p);
+            max_p = (glm::max)(max_p, p);
         }
     }
 
@@ -548,9 +548,9 @@ void Scene::frame_camera_on_meshes() const
     }
 
     const glm::vec3 center = (min_p + max_p) * 0.5f;
-    const float radius = glm::max(glm::length(max_p - min_p) * 0.5f, 0.001f);
+    const float radius = (glm::max)(glm::length(max_p - min_p) * 0.5f, 0.001f);
 
-    const float distance = radius / glm::sin(HALF_FOV_RADIANS) * FRAMING_MARGIN;
+    const float distance = radius / glm::sin(HALF_FOV_RADIANS) * ASSET_FRAMING_MARGIN;
 
     const glm::vec3 offset_direction = glm::normalize(glm::vec3(0.6f, 0.5f, 1.0f));
     const glm::vec3 look_direction = -offset_direction;

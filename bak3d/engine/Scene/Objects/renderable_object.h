@@ -26,10 +26,12 @@ THE SOFTWARE.
 
 #include <glm/detail/type_quat.hpp>
 
+#include "Scene/scene_definitions.h"
 #include "Scene/scene_object.h"
 
-#include "Core/global_definitions.h"
 #include "Core/core_interface.h"
+
+#include "Renderer/renderer_descriptors.h"
 
 #include "Renderer/renderer_resource.h"
 #include "Renderer/Buffers/buffer.h"

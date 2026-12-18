@@ -119,7 +119,7 @@ namespace
 
     PrimitiveMeshGeometry build_plane_geometry(int subdivisions = 1)
     {
-        subdivisions = glm::max(subdivisions, 1);
+        subdivisions = (glm::max)(subdivisions, 1);
         const int verts_per_side = subdivisions + 1;
 
         vector<Vertex> vertices;
@@ -167,8 +167,8 @@ namespace
 
     PrimitiveMeshGeometry build_sphere_geometry(int rings = 16, int segments = 32)
     {
-        rings = glm::max(rings, 2);
-        segments = glm::max(segments, 3);
+        rings = (glm::max)(rings, 2);
+        segments = (glm::max)(segments, 3);
         const int verts_per_ring = segments + 1;
 
         vector<Vertex> vertices;
@@ -226,7 +226,7 @@ namespace
 
     PrimitiveMeshGeometry build_cylinder_geometry(int segments = 16)
     {
-        segments = glm::max(segments, 3);
+        segments = (glm::max)(segments, 3);
         constexpr float half_height = 0.5f;
         constexpr float radius = 0.5f;
         const int side_verts_per_ring = segments + 1;
@@ -323,8 +323,8 @@ namespace
 
     PrimitiveMeshGeometry build_torus_geometry(int major_segments = 16, int minor_segments = 8, float minor_radius = 0.25f)
     {
-        major_segments = glm::max(major_segments, 3);
-        minor_segments = glm::max(minor_segments, 3);
+        major_segments = (glm::max)(major_segments, 3);
+        minor_segments = (glm::max)(minor_segments, 3);
         const int verts_per_ring = minor_segments + 1;
 
         vector<Vertex> vertices;

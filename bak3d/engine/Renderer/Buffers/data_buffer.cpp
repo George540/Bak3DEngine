@@ -26,7 +26,7 @@ THE SOFTWARE.
 
 #include "Common/logger.h"
 
-#include "Core/global_definitions.h"
+#include "Renderer/renderer_descriptors.h"
 
 UniformBuffer::UniformBuffer(GLsizeiptr size, const void* data, const GLuint index, GLenum usage)
     : DataBuffer(GL_UNIFORM_BUFFER, size, data, usage)

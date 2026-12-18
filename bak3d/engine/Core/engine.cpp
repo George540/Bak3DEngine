@@ -33,8 +33,8 @@ THE SOFTWARE.
 #include "Asset/file_loader.h"
 #include "Input/event_manager.h"
 #include "Input/renderdoc_manager.h"
-#include "Renderer/post_processor.h"
 #include "Renderer/renderer.h"
+#include "Renderer/PostProcessor/post_processor.h"
 #include "Scene/scene_manager.h"
 
 void Bak3DEngine::Initialize()

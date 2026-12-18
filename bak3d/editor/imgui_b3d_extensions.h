@@ -28,6 +28,7 @@ THE SOFTWARE.
 #include <string>
 #include <vector>
 
+#include <glm/common.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
@@ -132,7 +133,7 @@ public:
             ImGui::SeparatorText(separator_text);
 
             char search_buf[64] = {};
-            const size_t copy_len = std::min(search.size(), sizeof(search_buf) - 1);
+            const size_t copy_len = glm::min(search.size(), sizeof(search_buf) - 1);
             std::memcpy(search_buf, search.c_str(), copy_len);
 
             ImGui::SetNextItemWidth(-1.0f);

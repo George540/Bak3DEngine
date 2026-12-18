@@ -28,6 +28,8 @@ THE SOFTWARE.
 
 #include "Asset/asset_manager.h"
 
+#include "Common/common_definitions.h"
+
 #include "Core/global_settings.h"
 
 #include "Renderer/shadow_renderer.h"

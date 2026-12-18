@@ -27,13 +27,16 @@ THE SOFTWARE.
 #include <glm/gtc/epsilon.hpp>
 
 #include "Common/logger.h"
-#include "Core/global_definitions.h"
+
 #include "Core/global_settings.h"
 
 #include "Renderer/renderer_resources.h"
 #include "Renderer/Resources/mesh_data.h"
 #include "Renderer/Resources/texture.h"
+
 #include "Scene/scene.h"
+
+using namespace std;
 
 namespace
 {

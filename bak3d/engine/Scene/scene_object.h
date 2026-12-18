@@ -35,8 +35,8 @@ THE SOFTWARE.
 #include <glm/fwd.hpp>
 
 #include "transform.h"
+
 #include "Core/bak3d_object.h"
-#include "Core/global_definitions.h"
 
 /*
  * Abstract class for declaring objects using position, orientation and scaling in 3D space.

@@ -24,6 +24,8 @@ THE SOFTWARE.
 
 #include "global_settings.h"
 
+#include "Renderer/renderer_descriptors.h"
+
 std::map<GlobalSettingOption, GlobalSettingValueType> GlobalSettings::global_settings = {};
 
 // TODO: to be used for property labels in ImGui

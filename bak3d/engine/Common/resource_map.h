@@ -27,6 +27,7 @@ THE SOFTWARE.
 #include <functional>
 #include <unordered_map>
 
+#include "common_definitions.h"
 #include "shared_ref.h"
 
 #include "Core/global_settings.h"

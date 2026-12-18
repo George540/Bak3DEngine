@@ -30,6 +30,7 @@ THE SOFTWARE.
 #include "Buffers/frame_buffer.h"
 
 #include "Core/global_settings.h"
+#include "RHI/rhi_backend.h"
 
 struct GLFWwindow;
 
@@ -49,6 +50,7 @@ class Renderer
 {
 private:
 	static GLFWwindow* r_window;
+	static std::unique_ptr<RHIBackend> r_backend;
 
 	static std::unique_ptr<MultisampleFrameBuffer> r_msaa_fbo;
 	static std::unique_ptr<FrameBuffer> r_viewport_fbo;
@@ -97,5 +99,4 @@ public:
 	static void on_framebuffer_size_callback(GLFWwindow* window, int new_width, int new_height);
 private:
 	static void initialize_buffers();
-	static void query_gpu_limitations();
 };

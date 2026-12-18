@@ -31,6 +31,7 @@ THE SOFTWARE.
 #include "Renderer/renderer_resources.h"
 
 #include "Scene/scene.h"
+#include "Scene/scene_definitions.h"
 #include "Scene/scene_manager.h"
 
 namespace
@@ -83,6 +84,31 @@ namespace
             }
         }
     }
+
+    enum class PrimitiveMeshType : uint32_t
+    {
+        Cube,
+        Plane,
+        Sphere,
+        Cylinder,
+        Torus,
+        Count
+    };
+
+    struct PrimitiveMeshInfo
+    {
+        PrimitiveMeshType type;
+        const char* name;
+    };
+
+    inline constexpr std::array PrimitiveMeshInfos =
+    {
+        PrimitiveMeshInfo {.type = PrimitiveMeshType::Cube, .name = "Cube" },
+        PrimitiveMeshInfo {.type = PrimitiveMeshType::Plane, .name = "Plane" },
+        PrimitiveMeshInfo {.type = PrimitiveMeshType::Sphere, .name = "Sphere" },
+        PrimitiveMeshInfo {.type = PrimitiveMeshType::Cylinder, .name = "Cylinder" },
+        PrimitiveMeshInfo {.type = PrimitiveMeshType::Torus, .name = "Torus" }
+    };
 }
 
 SceneGraph::SceneGraph() : EditorPanel("Scene")

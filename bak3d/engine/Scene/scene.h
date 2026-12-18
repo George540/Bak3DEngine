@@ -30,14 +30,13 @@ THE SOFTWARE.
 #include "Core/renderer_adapter.h"
 
 #include "Asset/Assets/model_asset.h"
+
 #include "Objects/advanced_particle_system.h"
 #include "Objects/camera.h"
 #include "Objects/light.h"
 #include "Objects/mesh.h"
 #include "Objects/renderable_object.h"
 #include "Objects/Particle/particle_system.h"
-
-using namespace std;
 
 struct SceneStats
 {
@@ -116,7 +115,7 @@ public:
 
 		// Unregister the entire subtree.
 		// Avoid skipped/dangling children by snapshotting the children as raw pointers.
-		vector<SceneObject*> children_snapshot;
+		std::vector<SceneObject*> children_snapshot;
 		children_snapshot.reserve(object->children.size());
 		for (const auto& child : object->children)
 		{

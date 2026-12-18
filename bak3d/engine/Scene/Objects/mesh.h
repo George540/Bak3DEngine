@@ -24,8 +24,6 @@ THE SOFTWARE.
 
 #pragma once
 
-#include "Core/global_definitions.h"
-
 #include "Scene/Objects/renderable_object.h"
 
 /*

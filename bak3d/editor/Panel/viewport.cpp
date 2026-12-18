@@ -31,6 +31,8 @@ THE SOFTWARE.
 
 #include "Asset/asset_uploader.h"
 
+#include "Common/common_definitions.h"
+
 #include "Core/global_settings.h"
 
 #include "Input/event_manager.h"
@@ -39,6 +41,7 @@ THE SOFTWARE.
 #include "Renderer/light_renderer.h"
 #include "Renderer/renderer.h"
 #include "Renderer/shadow_renderer.h"
+#include "Scene/scene_definitions.h"
 
 #include "Scene/scene_manager.h"
 

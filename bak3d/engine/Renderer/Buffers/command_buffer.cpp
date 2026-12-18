@@ -27,7 +27,8 @@ THE SOFTWARE.
 #include <cassert>
 
 #include "Common/logger.h"
-#include "Core/global_definitions.h"
+
+#include "Renderer/renderer_descriptors.h"
 
 using namespace std;
 

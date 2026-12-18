@@ -27,8 +27,6 @@ THE SOFTWARE.
 #include <iostream>
 #include <utility>
 
-#include "Core/global_definitions.h"
-
 using namespace std;
 
 Buffer::Buffer(GLenum target, GLsizeiptr size, const void* data, GLenum usage) :
