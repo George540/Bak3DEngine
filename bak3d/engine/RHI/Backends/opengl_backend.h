@@ -90,9 +90,11 @@ public:
     // Shader modules, pipelines and generic bindings
     std::uint64_t create_shader_module(RHIShaderStage stage, const char* source, const char* debug_name) override;
     void destroy_shader_module(std::uint64_t handle) override;
-    std::uint64_t create_pipeline(const RHIPipelineDescriptor& desc) override;
+    std::uint64_t create_pipeline(const RHIPipelineDescriptor& pipeline_descriptor) override;
     void destroy_pipeline(std::uint64_t handle) override;
-    void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& desc) override;
+    void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& pipeline_descriptor) override;
+    void bind_vertex_buffer(std::uint32_t binding, std::uint64_t handle, std::size_t offset) override;
+    void bind_index_buffer(std::uint64_t handle) override;
     void set_uniform(std::uint64_t pipeline, const char* name, RHIUniformType type, const void* data, std::uint32_t count) override;
 
     // Commands (Immediate for OpenGL)
@@ -132,7 +134,17 @@ private:
     void build_render_target(RenderTargetData& target);
     void release_render_target_attachments(RenderTargetData& target, bool preserve_owned_depth = false);
 
+    struct VertexArrayData
+    {
+        std::uint32_t array = 0;
+        std::unordered_map<std::uint32_t, std::uint32_t> strides;
+    };
+    std::unordered_map<std::uint64_t, VertexArrayData> m_vertex_arrays;
+
     RHICapabilities m_capabilities;
+    std::uint64_t m_bound_graphics_pipeline = 0;
+    std::vector<std::uint32_t> m_discard_attachments;
+    bool m_previous_framebuffer_srgb = false;
     GLFWwindow* m_window = nullptr; // Borrowed from the platform layer
     std::unordered_map<std::uint64_t, RenderTargetData> m_render_targets;
     std::uint64_t m_next_render_target_handle = 1;

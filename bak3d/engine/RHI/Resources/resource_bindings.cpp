@@ -56,9 +56,9 @@ namespace RHI
 {
     void RHIResourceBindings::set_buffer(const std::uint32_t slot, const std::uint64_t handle, const RHIBufferTarget target)
     {
-        if (!handle || (target != RHIBufferTarget::Uniform && target != RHIBufferTarget::Storage))
+        if (!handle || (target != RHIBufferTarget::Uniform && target != RHIBufferTarget::Storage && target != RHIBufferTarget::AtomicCounter))
         {
-            throw std::invalid_argument("Resource binding requires a valid uniform or storage buffer.");
+            throw std::invalid_argument("Resource binding requires a valid uniform, storage, or atomic counter buffer.");
         }
 
         const auto it = std::ranges::find_if(m_buffers, [slot, target](const auto& binding)
@@ -122,6 +122,34 @@ namespace RHI
 
     void RHIResourceBindings::apply(const RHIPipeline& pipeline) const
     {
+        for (const auto& requirement : pipeline.get_descriptor().binding_layout)
+        {
+            if (!requirement.required) continue;
+            bool found = false;
+            if (requirement.type == RHIBindingType::Texture)
+            {
+                found = std::ranges::any_of(m_textures, [&](const auto& binding) { return binding.slot == requirement.slot; });
+            }
+            else
+            {
+                RHIBufferTarget target;
+                switch (requirement.type)
+                {
+                case RHIBindingType::UniformBuffer: target = RHIBufferTarget::Uniform; break;
+                case RHIBindingType::StorageBuffer: target = RHIBufferTarget::Storage; break;
+                case RHIBindingType::AtomicCounter: target = RHIBufferTarget::AtomicCounter; break;
+                default: throw std::invalid_argument("Invalid shader binding type.");
+                }
+                found = std::ranges::any_of(m_buffers, [&](const auto& binding)
+                {
+                    return binding.slot == requirement.slot && binding.target == target;
+                });
+            }
+            if (!found)
+            {
+                throw std::invalid_argument("Missing required shader resource binding at slot " + std::to_string(requirement.slot) + ".");
+            }
+        }
         auto& backend = RHIBackend::active();
 
         for (const auto& binding : m_buffers)

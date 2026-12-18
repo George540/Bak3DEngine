@@ -28,14 +28,15 @@ THE SOFTWARE.
 #include <GLFW/glfw3.h>
 
 #include <cstdint>
+#include <algorithm>
+#include <limits>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "Common/logger.h"
 
-namespace RHI
-{
 namespace
 {
     #ifdef _DEBUG
@@ -120,12 +121,137 @@ namespace
     {
         switch (format)
         {
-        case RHITextureFormat::R8: internal_format = GL_R8; pixel_format = GL_RED; break;
-        case RHITextureFormat::RGB8: internal_format = GL_RGB8; pixel_format = GL_RGB; break;
-        case RHITextureFormat::RGBA8: internal_format = GL_RGBA8; pixel_format = GL_RGBA; break;
-        case RHITextureFormat::R16F: internal_format = GL_R16F; pixel_format = GL_RED; break;
-        case RHITextureFormat::RGBA16F: internal_format = GL_RGBA16F; pixel_format = GL_RGBA; break;
+            case RHITextureFormat::R8:
+                internal_format = GL_R8;
+                pixel_format = GL_RED;
+                break;
+            case RHITextureFormat::RGB8:
+                internal_format = GL_RGB8;
+                pixel_format = GL_RGB;
+                break;
+            case RHITextureFormat::RGBA8:
+                internal_format = GL_RGBA8;
+                pixel_format = GL_RGBA;
+                break;
+            case RHITextureFormat::R16F:
+                internal_format = GL_R16F;
+                pixel_format = GL_RED;
+                break;
+            case RHITextureFormat::RGBA16F:
+                internal_format = GL_RGBA16F;
+                pixel_format = GL_RGBA;
+                break;
+            case RHITextureFormat::RG16F:
+                internal_format = GL_RG16F;
+                pixel_format = GL_RG;
+                break;
+            case RHITextureFormat::R32F:
+                internal_format = GL_R32F;
+                pixel_format = GL_RED;
+                break;
+            case RHITextureFormat::RG32F:
+                internal_format = GL_RG32F;
+                pixel_format = GL_RG;
+                break;
+            case RHITextureFormat::RGBA32F:
+                internal_format = GL_RGBA32F;
+                pixel_format = GL_RGBA;
+                break;
+            case RHITextureFormat::SRGB8:
+                internal_format = GL_SRGB8;
+                pixel_format = GL_RGB;
+                break;
+            case RHITextureFormat::SRGBA8:
+                internal_format = GL_SRGB8_ALPHA8;
+                pixel_format = GL_RGBA;
+                break;
         }
+    }
+
+    struct GLVertexFormat
+    {
+        GLint components;
+        GLenum type;
+        bool integer;
+        bool normalized;
+        std::uint32_t size;
+    };
+
+    GLVertexFormat to_gl_vertex_format(const RHIVertexFormat format)
+    {
+        switch (format)
+        {
+        case RHIVertexFormat::Float: return { 1, GL_FLOAT, false, false, 4 };
+        case RHIVertexFormat::Float2: return { 2, GL_FLOAT, false, false, 8 };
+        case RHIVertexFormat::Float3: return { 3, GL_FLOAT, false, false, 12 };
+        case RHIVertexFormat::Float4: return { 4, GL_FLOAT, false, false, 16 };
+        case RHIVertexFormat::Int: return { 1, GL_INT, true, false, 4 };
+        case RHIVertexFormat::Int2: return { 2, GL_INT, true, false, 8 };
+        case RHIVertexFormat::Int3: return { 3, GL_INT, true, false, 12 };
+        case RHIVertexFormat::Int4: return { 4, GL_INT, true, false, 16 };
+        case RHIVertexFormat::UInt: return { 1, GL_UNSIGNED_INT, true, false, 4 };
+        case RHIVertexFormat::UInt2: return { 2, GL_UNSIGNED_INT, true, false, 8 };
+        case RHIVertexFormat::UInt3: return { 3, GL_UNSIGNED_INT, true, false, 12 };
+        case RHIVertexFormat::UInt4: return { 4, GL_UNSIGNED_INT, true, false, 16 };
+        case RHIVertexFormat::UNorm8x4: return { 4, GL_UNSIGNED_BYTE, false, true, 4 };
+        }
+        throw std::invalid_argument("Invalid vertex format.");
+    }
+
+    GLenum to_gl_blend_factor(const RHIBlendFactor factor)
+    {
+        switch (factor)
+        {
+        case RHIBlendFactor::Zero: return GL_ZERO;
+        case RHIBlendFactor::One: return GL_ONE;
+        case RHIBlendFactor::SourceColor: return GL_SRC_COLOR;
+        case RHIBlendFactor::OneMinusSourceColor: return GL_ONE_MINUS_SRC_COLOR;
+        case RHIBlendFactor::DestinationColor: return GL_DST_COLOR;
+        case RHIBlendFactor::OneMinusDestinationColor: return GL_ONE_MINUS_DST_COLOR;
+        case RHIBlendFactor::SourceAlpha: return GL_SRC_ALPHA;
+        case RHIBlendFactor::OneMinusSourceAlpha: return GL_ONE_MINUS_SRC_ALPHA;
+        case RHIBlendFactor::DestinationAlpha: return GL_DST_ALPHA;
+        case RHIBlendFactor::OneMinusDestinationAlpha: return GL_ONE_MINUS_DST_ALPHA;
+        }
+        throw std::invalid_argument("Invalid blend factor.");
+    }
+
+    GLenum to_gl_blend_operation(const RHIBlendOperation operation)
+    {
+        switch (operation)
+        {
+        case RHIBlendOperation::Add: return GL_FUNC_ADD;
+        case RHIBlendOperation::Subtract: return GL_FUNC_SUBTRACT;
+        case RHIBlendOperation::ReverseSubtract: return GL_FUNC_REVERSE_SUBTRACT;
+        case RHIBlendOperation::Min: return GL_MIN;
+        case RHIBlendOperation::Max: return GL_MAX;
+        }
+        throw std::invalid_argument("Invalid blend operation.");
+    }
+
+    GLenum to_gl_depth_compare(RHIDepthCompare compare);
+
+    GLenum to_gl_stencil_operation(const RHIStencilOperation operation)
+    {
+        switch (operation)
+        {
+        case RHIStencilOperation::Keep: return GL_KEEP;
+        case RHIStencilOperation::Zero: return GL_ZERO;
+        case RHIStencilOperation::Replace: return GL_REPLACE;
+        case RHIStencilOperation::IncrementClamp: return GL_INCR;
+        case RHIStencilOperation::DecrementClamp: return GL_DECR;
+        case RHIStencilOperation::Invert: return GL_INVERT;
+        case RHIStencilOperation::IncrementWrap: return GL_INCR_WRAP;
+        case RHIStencilOperation::DecrementWrap: return GL_DECR_WRAP;
+        }
+        throw std::invalid_argument("Invalid stencil operation.");
+    }
+
+    void apply_stencil_face(const GLenum face, const RHIStencilFace& state)
+    {
+        glStencilFuncSeparate(face, to_gl_depth_compare(state.compare), static_cast<GLint>(state.reference), state.read_mask);
+        glStencilMaskSeparate(face, state.write_mask);
+        glStencilOpSeparate(face, to_gl_stencil_operation(state.fail), to_gl_stencil_operation(state.depth_fail), to_gl_stencil_operation(state.pass));
     }
 
     GLenum to_gl_address_mode(const RHIAddressMode mode)
@@ -172,6 +298,27 @@ namespace
             case RHIShaderStage::Count: break;
         }
         return 0;
+    }
+
+    const char* shader_stage_name(const RHIShaderStage stage)
+    {
+        switch (stage)
+        {
+            case RHIShaderStage::Vertex:
+                return "vertex";
+            case RHIShaderStage::Geometry:
+                return "geometry";
+            case RHIShaderStage::Fragment:
+                return "fragment";
+            case RHIShaderStage::Compute:
+                return "compute";
+            case RHIShaderStage::TessControl:
+                return "tessellation control";
+            case RHIShaderStage::TessEval:
+                return "tessellation evaluation";
+            default:
+                return "unknown";
+        }
     }
 
     GLenum to_gl_depth_compare(const RHIDepthCompare compare)
@@ -259,6 +406,13 @@ bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
 
 void OpenGLBackend::shutdown()
 {
+    for (const auto& data : m_vertex_arrays | std::views::values)
+    {
+        const GLuint array = data.array;
+        glDeleteVertexArrays(1, &array);
+    }
+    m_vertex_arrays.clear();
+    m_bound_graphics_pipeline = 0;
     RHIBackend::set_active(nullptr);
     m_window = nullptr;
     m_swapchains.clear();
@@ -270,7 +424,8 @@ std::uint64_t OpenGLBackend::create_buffer(const RHIBufferTarget target, const s
     GLuint handle = 0;
     glGenBuffers(1, &handle);
 
-    const GLenum gl_target = to_gl_target(target);
+    // Buffer storage does not need to modify the currently bound vertex array.
+    const GLenum gl_target = target == RHIBufferTarget::Index ? GL_COPY_WRITE_BUFFER : to_gl_target(target);
     glBindBuffer(gl_target, handle);
     glBufferData(gl_target, static_cast<GLsizeiptr>(size), data, to_gl_usage(usage));
 
@@ -303,14 +458,14 @@ void OpenGLBackend::unbind_buffer(const RHIBufferTarget target)
 
 void OpenGLBackend::replace_buffer(const std::uint64_t handle, const RHIBufferTarget target, const std::size_t size, const void* data, const RHIBufferUsage usage)
 {
-    const GLenum gl_target = to_gl_target(target);
+    const GLenum gl_target = target == RHIBufferTarget::Index ? GL_COPY_WRITE_BUFFER : to_gl_target(target);
     glBindBuffer(gl_target, to_gl_handle(handle));
     glBufferData(gl_target, static_cast<GLsizeiptr>(size), data, to_gl_usage(usage));
 }
 
 void OpenGLBackend::update_buffer(const std::uint64_t handle, const RHIBufferTarget target, const std::size_t offset, const std::size_t size, const void* data)
 {
-    const GLenum gl_target = to_gl_target(target);
+    const GLenum gl_target = target == RHIBufferTarget::Index ? GL_COPY_WRITE_BUFFER : to_gl_target(target);
     glBindBuffer(gl_target, to_gl_handle(handle));
     glBufferSubData(gl_target, static_cast<GLintptr>(offset), static_cast<GLsizeiptr>(size), data);
 }
@@ -850,6 +1005,7 @@ std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
     to_gl_texture_format(desc.format, internal_format, pixel_format);
 
     const GLenum target = to_gl_texture_target(desc.dimension);
+    const GLenum data_type = desc.data_type == RHIPixelDataType::Float32 ? GL_FLOAT : GL_UNSIGNED_BYTE;
 
     GLuint texture = 0;
     glGenTextures(1, &texture);
@@ -869,22 +1025,22 @@ std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
                 glDeleteTextures(1, &texture);
                 return 0;
             }
-            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, desc.cube_faces[face]);
+            glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, data_type, desc.cube_faces[face]);
         }
         glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
     }
     else if (desc.dimension == RHITextureDimension::Texture2DArray || desc.dimension == RHITextureDimension::CubeArray)
     {
         const GLsizei layers = static_cast<GLsizei>(desc.layer_count * (desc.dimension == RHITextureDimension::CubeArray ? 6u : 1u));
-        glTexImage3D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), layers, 0, pixel_format, GL_UNSIGNED_BYTE, nullptr);
+        glTexImage3D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), layers, 0, pixel_format, data_type, nullptr);
     }
     else if (desc.data)
     {
-        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, desc.data);
+        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, data_type, desc.data);
     }
     else
     {
-        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, GL_UNSIGNED_BYTE, nullptr);
+        glTexImage2D(target, 0, internal_format, static_cast<GLsizei>(desc.width), static_cast<GLsizei>(desc.height), 0, pixel_format, data_type, nullptr);
     }
     if (desc.generate_mipmaps)
     {
@@ -977,9 +1133,18 @@ std::uint64_t OpenGLBackend::create_shader_module(const RHIShaderStage stage, co
         glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &log_length);
         std::string log(static_cast<std::size_t>(log_length), '\0');
         glGetShaderInfoLog(shader, log_length, nullptr, log.data());
-        B3D_LOG_ERROR("Shader module '%s' failed to compile:\n%s", debug_name ? debug_name : "unnamed", log.c_str());
+        B3D_LOG_ERROR("Shader module '%s' (%s) failed to compile:\n%s", debug_name ? debug_name : "unnamed", shader_stage_name(stage), log.c_str());
         glDeleteShader(shader);
         return 0;
+    }
+
+    GLint log_length = 0;
+    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &log_length);
+    if (log_length > 1)
+    {
+        std::string log(static_cast<std::size_t>(log_length), '\0');
+        glGetShaderInfoLog(shader, log_length, nullptr, log.data());
+        B3D_LOG_WARNING("Shader module '%s' (%s):\n%s", debug_name ? debug_name : "unnamed", shader_stage_name(stage), log.c_str());
     }
     
     if (debug_name && *debug_name)
@@ -998,28 +1163,93 @@ void OpenGLBackend::destroy_shader_module(const std::uint64_t handle)
     }
 }
 
-std::uint64_t OpenGLBackend::create_pipeline(const RHIPipelineDescriptor& desc)
+std::uint64_t OpenGLBackend::create_pipeline(const RHIPipelineDescriptor& pipeline_descriptor)
 {
     bool has_compute = false;
     bool has_vertex = false;
     bool has_fragment = false;
 
-    for (std::size_t index = 0; index < desc.shader_modules.size(); ++index)
+    for (std::size_t index = 0; index < pipeline_descriptor.shader_modules.size(); ++index)
     {
-        const auto handle = desc.shader_modules[index];
+        const auto handle = pipeline_descriptor.shader_modules[index];
+        if (handle)
+        {
+            GLint shader_type = 0;
+            glGetShaderiv(to_gl_handle(handle), GL_SHADER_TYPE, &shader_type);
+            if (static_cast<GLenum>(shader_type) != to_gl_shader_stage(static_cast<RHIShaderStage>(index))
+                || (pipeline_descriptor.type == RHIPipelineType::Compute && index != static_cast<std::size_t>(RHIShaderStage::Compute)))
+            {
+                B3D_LOG_ERROR("Pipeline '%s' has an invalid shader stage at slot %u.", pipeline_descriptor.debug_name.empty() ? "unnamed" : pipeline_descriptor.debug_name.c_str(), static_cast<unsigned>(index));
+                return 0;
+            }
+        }
         has_compute |= index == static_cast<std::size_t>(RHIShaderStage::Compute) && handle != 0;
         has_vertex |= index == static_cast<std::size_t>(RHIShaderStage::Vertex) && handle != 0;
         has_fragment |= index == static_cast<std::size_t>(RHIShaderStage::Fragment) && handle != 0;
     }
-    if ((desc.type == RHIPipelineType::Compute && !has_compute)
-        || (desc.type == RHIPipelineType::Graphics && (!has_vertex || !has_fragment)))
+    if ((pipeline_descriptor.type == RHIPipelineType::Compute && !has_compute)
+        || (pipeline_descriptor.type == RHIPipelineType::Graphics && (!has_vertex || !has_fragment || has_compute))
+        || (pipeline_descriptor.type == RHIPipelineType::Compute && (has_vertex || has_fragment)))
     {
-        B3D_LOG_ERROR("Pipeline '%s' is missing required shader stages.", desc.debug_name.empty() ? "unnamed" : desc.debug_name.c_str());
+        B3D_LOG_ERROR("Pipeline '%s' is missing required shader stages.", pipeline_descriptor.debug_name.empty() ? "unnamed" : pipeline_descriptor.debug_name.c_str());
         return 0;
     }
 
+    VertexArrayData vertex_array;
+    if (pipeline_descriptor.type == RHIPipelineType::Graphics)
+    {
+        GLint max_color_attachments = 0;
+        glGetIntegerv(GL_MAX_DRAW_BUFFERS, &max_color_attachments);
+
+        if (pipeline_descriptor.color_blend_attachments.size() > static_cast<std::size_t>(max_color_attachments))
+        {
+            throw std::invalid_argument("Too many color blend attachments.");
+        }
+
+        GLint max_bindings = 0;
+        GLint max_attributes = 0;
+        GLint max_stride = 0;
+        GLint max_offset = 0;
+        glGetIntegerv(GL_MAX_VERTEX_ATTRIB_BINDINGS, &max_bindings);
+        glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &max_attributes);
+        max_stride = (std::numeric_limits<GLsizei>::max)();
+
+        if (m_capabilities.api_major > 4 || (m_capabilities.api_major == 4 && m_capabilities.api_minor >= 4))
+        {
+            glGetIntegerv(GL_MAX_VERTEX_ATTRIB_STRIDE, &max_stride);
+        }
+
+        glGetIntegerv(GL_MAX_VERTEX_ATTRIB_RELATIVE_OFFSET, &max_offset);
+
+        for (const auto& binding : pipeline_descriptor.vertex_input.bindings)
+        {
+            if (binding.binding >= static_cast<std::uint32_t>(max_bindings) || !binding.stride
+                || binding.stride > static_cast<std::uint32_t>(max_stride)
+                || !vertex_array.strides.emplace(binding.binding, binding.stride).second)
+            {
+                throw std::invalid_argument("Invalid or duplicate vertex binding.");
+            }
+        }
+
+        std::vector<bool> locations(static_cast<std::size_t>(max_attributes), false);
+        for (const auto& attribute : pipeline_descriptor.vertex_input.attributes)
+        {
+            const auto binding = vertex_array.strides.find(attribute.binding);
+            const auto format = to_gl_vertex_format(attribute.format);
+
+            if (attribute.location >= locations.size() || locations[attribute.location]
+                || binding == vertex_array.strides.end() || attribute.offset > static_cast<std::uint32_t>(max_offset)
+                || attribute.offset > binding->second || format.size > binding->second - attribute.offset)
+            {
+                throw std::invalid_argument("Invalid or duplicate vertex attribute.");
+            }
+
+            locations[attribute.location] = true;
+        }
+    }
+
     const GLuint program = glCreateProgram();
-    for (const auto shader : desc.shader_modules)
+    for (const auto shader : pipeline_descriptor.shader_modules)
     {
         if (shader)
         {
@@ -1037,11 +1267,11 @@ std::uint64_t OpenGLBackend::create_pipeline(const RHIPipelineDescriptor& desc)
         glGetProgramiv(program, GL_INFO_LOG_LENGTH, &log_length);
         std::string log(static_cast<std::size_t>(log_length), '\0');
         glGetProgramInfoLog(program, log_length, nullptr, log.data());
-        B3D_LOG_ERROR("Pipeline '%s' failed to link:\n%s", desc.debug_name.empty() ? "unnamed" : desc.debug_name.c_str(), log.c_str());
+        B3D_LOG_ERROR("Pipeline '%s' failed to link:\n%s", pipeline_descriptor.debug_name.empty() ? "unnamed" : pipeline_descriptor.debug_name.c_str(), log.c_str());
         glDeleteProgram(program);
         return 0;
     }
-    for (const auto shader : desc.shader_modules)
+    for (const auto shader : pipeline_descriptor.shader_modules)
     {
         if (shader)
         {
@@ -1049,9 +1279,37 @@ std::uint64_t OpenGLBackend::create_pipeline(const RHIPipelineDescriptor& desc)
         }
     }
 
-    if (!desc.debug_name.empty())
+    if (!pipeline_descriptor.debug_name.empty())
     {
-        glObjectLabel(GL_PROGRAM, program, -1, desc.debug_name.c_str());
+        glObjectLabel(GL_PROGRAM, program, -1, pipeline_descriptor.debug_name.c_str());
+    }
+
+    if (pipeline_descriptor.type == RHIPipelineType::Graphics)
+    {
+        glGenVertexArrays(1, &vertex_array.array);
+        GLint previous_array = 0;
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &previous_array);
+        glBindVertexArray(vertex_array.array);
+        for (const auto& attribute : pipeline_descriptor.vertex_input.attributes)
+        {
+            const auto format = to_gl_vertex_format(attribute.format);
+            glEnableVertexAttribArray(attribute.location);
+            if (format.integer)
+            {
+                glVertexAttribIFormat(attribute.location, format.components, format.type, attribute.offset);
+            }
+            else
+            {
+                glVertexAttribFormat(attribute.location, format.components, format.type, format.normalized ? GL_TRUE : GL_FALSE, attribute.offset);
+            }
+            glVertexAttribBinding(attribute.location, attribute.binding);
+        }
+        for (const auto& binding : pipeline_descriptor.vertex_input.bindings)
+        {
+            glVertexBindingDivisor(binding.binding, binding.instance_step_rate);
+        }
+        glBindVertexArray(static_cast<GLuint>(previous_array));
+        m_vertex_arrays.emplace(program, std::move(vertex_array));
     }
 
     return program;
@@ -1061,19 +1319,39 @@ void OpenGLBackend::destroy_pipeline(const std::uint64_t handle)
 {
     if (const GLuint program = to_gl_handle(handle))
     {
+        if (const auto it = m_vertex_arrays.find(handle); it != m_vertex_arrays.end())
+        {
+            const GLuint array = it->second.array;
+            glDeleteVertexArrays(1, &array);
+            m_vertex_arrays.erase(it);
+        }
+        if (m_bound_graphics_pipeline == handle)
+        {
+            m_bound_graphics_pipeline = 0;
+        }
         glDeleteProgram(program);
     }
 }
 
-void OpenGLBackend::bind_pipeline(const std::uint64_t handle, const RHIPipelineDescriptor& desc)
+void OpenGLBackend::bind_pipeline(const std::uint64_t handle, const RHIPipelineDescriptor& pipeline_descriptor)
 {
     glUseProgram(to_gl_handle(handle));
 
-    if (desc.type == RHIPipelineType::Compute)
+    if (pipeline_descriptor.type == RHIPipelineType::Compute)
     {
+        m_bound_graphics_pipeline = 0;
         return;
     }
-    if (desc.depth_test)
+
+    const auto array = m_vertex_arrays.find(handle);
+    if (array == m_vertex_arrays.end())
+    {
+        throw std::invalid_argument("Graphics pipeline has no vertex array.");
+    }
+
+    glBindVertexArray(array->second.array);
+    m_bound_graphics_pipeline = handle;
+    if (pipeline_descriptor.depth_test)
     {
         glEnable(GL_DEPTH_TEST);
     }
@@ -1082,20 +1360,56 @@ void OpenGLBackend::bind_pipeline(const std::uint64_t handle, const RHIPipelineD
         glDisable(GL_DEPTH_TEST);
     }
 
-    glDepthMask(desc.depth_write ? GL_TRUE : GL_FALSE);
-    glDepthFunc(to_gl_depth_compare(desc.depth_compare));
+    glDepthMask(pipeline_descriptor.depth_write ? GL_TRUE : GL_FALSE);
+    glDepthFunc(to_gl_depth_compare(pipeline_descriptor.depth_compare));
+    if (pipeline_descriptor.stencil_test)
+    {
+        glEnable(GL_STENCIL_TEST);
+        apply_stencil_face(GL_FRONT, pipeline_descriptor.stencil_front);
+        apply_stencil_face(GL_BACK, pipeline_descriptor.stencil_back);
+    }
+    else
+    {
+        glDisable(GL_STENCIL_TEST);
+    }
+    glFrontFace(pipeline_descriptor.front_face == RHIFrontFace::CounterClockwise ? GL_CCW : GL_CW);
+    glPolygonMode(GL_FRONT_AND_BACK, pipeline_descriptor.fill_mode == RHIFillMode::Solid ? GL_FILL : GL_LINE);
+    glDisable(GL_POLYGON_OFFSET_FILL);
+    glDisable(GL_POLYGON_OFFSET_LINE);
+    glDisable(GL_POLYGON_OFFSET_POINT);
+    if (pipeline_descriptor.depth_bias_enabled)
+    {
+        glEnable(pipeline_descriptor.fill_mode == RHIFillMode::Solid ? GL_POLYGON_OFFSET_FILL : GL_POLYGON_OFFSET_LINE);
+        glPolygonOffset(pipeline_descriptor.depth_bias_slope, pipeline_descriptor.depth_bias_constant);
+    }
 
-    if (desc.cull_mode == RHICullMode::None)
+    if (pipeline_descriptor.cull_mode == RHICullMode::None)
     {
         glDisable(GL_CULL_FACE);
     }
     else
     {
         glEnable(GL_CULL_FACE);
-        glCullFace(desc.cull_mode == RHICullMode::Front ? GL_FRONT : GL_BACK);
+        glCullFace(pipeline_descriptor.cull_mode == RHICullMode::Front ? GL_FRONT : GL_BACK);
     }
 
-    switch (desc.blend_mode)
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    if (!pipeline_descriptor.color_blend_attachments.empty())
+    {
+        glDisable(GL_BLEND);
+        for (GLuint index = 0; index < pipeline_descriptor.color_blend_attachments.size(); ++index)
+        {
+            const auto& blend = pipeline_descriptor.color_blend_attachments[index];
+            if (blend.enabled) glEnablei(GL_BLEND, index);
+            else glDisablei(GL_BLEND, index);
+            glBlendFuncSeparatei(index, to_gl_blend_factor(blend.source_color), to_gl_blend_factor(blend.destination_color), to_gl_blend_factor(blend.source_alpha), to_gl_blend_factor(blend.destination_alpha));
+            glBlendEquationSeparatei(index, to_gl_blend_operation(blend.color_operation), to_gl_blend_operation(blend.alpha_operation));
+            glColorMaski(index, blend.write_mask[0], blend.write_mask[1], blend.write_mask[2], blend.write_mask[3]);
+        }
+        return;
+    }
+    glBlendEquation(GL_FUNC_ADD);
+    switch (pipeline_descriptor.blend_mode)
     {
         case RHIBlendMode::Disabled:
             glDisable(GL_BLEND);
@@ -1109,6 +1423,34 @@ void OpenGLBackend::bind_pipeline(const std::uint64_t handle, const RHIPipelineD
             glBlendFunc(GL_ONE, GL_ONE);
             break;
     }
+}
+
+void OpenGLBackend::bind_vertex_buffer(const std::uint32_t binding, const std::uint64_t handle, const std::size_t offset)
+{
+    const auto array = m_vertex_arrays.find(m_bound_graphics_pipeline);
+
+    if (array == m_vertex_arrays.end() || !handle)
+    {
+        throw std::invalid_argument("Bind a graphics pipeline and a valid vertex buffer first.");
+    }
+
+    const auto stride = array->second.strides.find(binding);
+    if (stride == array->second.strides.end())
+    {
+        throw std::invalid_argument("Vertex binding is not present in the pipeline layout.");
+    }
+
+    glBindVertexBuffer(binding, to_gl_handle(handle), static_cast<GLintptr>(offset), static_cast<GLsizei>(stride->second));
+}
+
+void OpenGLBackend::bind_index_buffer(const std::uint64_t handle)
+{
+    if (!m_bound_graphics_pipeline || !handle)
+    {
+        throw std::invalid_argument("Bind a graphics pipeline and a valid index buffer first.");
+    }
+
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, to_gl_handle(handle));
 }
 
 void OpenGLBackend::set_uniform(const std::uint64_t pipeline, const char* name, const RHIUniformType type, const void* data, const std::uint32_t count)
@@ -1153,7 +1495,9 @@ void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass
     }
 
     GLuint framebuffer = 0;
-    std::uint32_t color_attachment_count = render_pass_descriptor.color_attachment_count;
+    std::uint32_t color_attachment_count = 1;
+    bool has_depth = true;
+    bool has_stencil = true;
 
     // Validation
     if (render_pass_descriptor.swapchain != 0)
@@ -1178,8 +1522,30 @@ void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass
 
         framebuffer = target->second.framebuffer;
         color_attachment_count = static_cast<std::uint32_t>(target->second.color_attachments.size());
+
+        const auto depth_type = target->second.render_target_descriptor.depth_type;
+        has_depth = depth_type != RHIDepthAttachmentType::None;
+        has_stencil = depth_type == RHIDepthAttachmentType::Renderbuffer || depth_type == RHIDepthAttachmentType::Texture2D || depth_type == RHIDepthAttachmentType::SharedTexture;
     }
+
+    if (!render_pass_descriptor.color_operations.empty() && render_pass_descriptor.color_operations.size() != color_attachment_count)
+    {
+        throw std::invalid_argument("Color operations must match the render target's attachment count.");
+    }
+
+    if (render_pass_descriptor.use_depth_stencil_operations && framebuffer != 0)
+    {
+        const auto& ops = render_pass_descriptor.depth_stencil_operations;
+        if ((!has_depth && (ops.depth_load != RHILoadOperation::Load || ops.depth_store != RHIStoreOperation::Store))
+            || (!has_stencil && (ops.stencil_load != RHILoadOperation::Load || ops.stencil_store != RHIStoreOperation::Store)))
+        {
+            throw std::invalid_argument("Render pass operations reference a missing depth or stencil attachment.");
+        }
+    }
+
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    m_previous_framebuffer_srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB) == GL_TRUE;
+    glEnable(GL_FRAMEBUFFER_SRGB);
 
     if (render_pass_descriptor.width && render_pass_descriptor.height)
     {
@@ -1188,30 +1554,99 @@ void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass
 
     glDisable(GL_SCISSOR_TEST);
 
-    if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Color))
+    m_discard_attachments.clear();
+    std::vector<GLenum> discard_on_load;
+    for (std::uint32_t index = 0; index < color_attachment_count; ++index)
     {
-        for (std::uint32_t index = 0; index < color_attachment_count; ++index)
+        const bool explicit_ops = !render_pass_descriptor.color_operations.empty();
+        const auto load = explicit_ops ? render_pass_descriptor.color_operations[index].load
+                    : (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Color) ? RHILoadOperation::Clear : RHILoadOperation::Load);
+        const GLenum attachment = framebuffer ? GL_COLOR_ATTACHMENT0 + index : GL_COLOR;
+        if (load == RHILoadOperation::DontCare)
         {
-            const auto& clear_value = index < render_pass_descriptor.color_clear_values.size()
-                ? render_pass_descriptor.color_clear_values[index]
-                : render_pass_descriptor.clear_color;
-            glClearBufferfv(GL_COLOR, static_cast<GLint>(index), clear_value.data());
+            discard_on_load.push_back(attachment);
+        }
+        if (explicit_ops && render_pass_descriptor.color_operations[index].store == RHIStoreOperation::DontCare)
+        {
+            m_discard_attachments.push_back(attachment);
         }
     }
-    if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Depth))
+
+    const auto depth_operations = render_pass_descriptor.depth_stencil_operations;
+    const auto depth_load = render_pass_descriptor.use_depth_stencil_operations ? depth_operations.depth_load
+                            : (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Depth) ? RHILoadOperation::Clear : RHILoadOperation::Load);
+    const auto stencil_load = render_pass_descriptor.use_depth_stencil_operations ? depth_operations.stencil_load
+                            : (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Stencil) ? RHILoadOperation::Clear : RHILoadOperation::Load);
+
+    if (has_depth && depth_load == RHILoadOperation::DontCare)
     {
-        glClearBufferfv(GL_DEPTH, 0, &render_pass_descriptor.clear_depth);
+        discard_on_load.push_back(framebuffer ? GL_DEPTH_ATTACHMENT : GL_DEPTH);
     }
-    if (has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Stencil))
+    if (has_stencil && stencil_load == RHILoadOperation::DontCare)
     {
+        discard_on_load.push_back(framebuffer ? GL_STENCIL_ATTACHMENT : GL_STENCIL);
+    }
+    if (render_pass_descriptor.use_depth_stencil_operations)
+    {
+        if (has_depth && depth_operations.depth_store == RHIStoreOperation::DontCare)
+        {
+            m_discard_attachments.push_back(framebuffer ? GL_DEPTH_ATTACHMENT : GL_DEPTH);
+        }
+        if (has_stencil && depth_operations.stencil_store == RHIStoreOperation::DontCare)
+        {
+            m_discard_attachments.push_back(framebuffer ? GL_STENCIL_ATTACHMENT : GL_STENCIL);
+        }
+    }
+    if (!discard_on_load.empty())
+    {
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, static_cast<GLsizei>(discard_on_load.size()), discard_on_load.data());
+    }
+    for (std::uint32_t index = 0; index < color_attachment_count; ++index)
+    {
+        const bool explicit_ops = !render_pass_descriptor.color_operations.empty();
+        const bool clear = explicit_ops ? render_pass_descriptor.color_operations[index].load == RHILoadOperation::Clear
+                            : has_clear_flag(render_pass_descriptor.clear_flags, RHIClearFlags::Color);
+
+        if (clear)
+        {
+            const auto& clear_value = explicit_ops ? render_pass_descriptor.color_operations[index].clear_color
+                                                        : (index < render_pass_descriptor.color_clear_values.size() ? render_pass_descriptor.color_clear_values[index] : render_pass_descriptor.clear_color);
+            GLboolean mask[4];
+            glGetBooleani_v(GL_COLOR_WRITEMASK, index, mask);
+            glColorMaski(index, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+            glClearBufferfv(GL_COLOR, static_cast<GLint>(index), clear_value.data());
+            glColorMaski(index, mask[0], mask[1], mask[2], mask[3]);
+        }
+    }
+    if (has_depth && depth_load == RHILoadOperation::Clear)
+    {
+        GLboolean mask;
+        glGetBooleanv(GL_DEPTH_WRITEMASK, &mask);
+        glDepthMask(GL_TRUE);
+        glClearBufferfv(GL_DEPTH, 0, &render_pass_descriptor.clear_depth);
+        glDepthMask(mask);
+    }
+    if (has_stencil && stencil_load == RHILoadOperation::Clear)
+    {
+        GLint front_mask, back_mask;
+        glGetIntegerv(GL_STENCIL_WRITEMASK, &front_mask);
+        glGetIntegerv(GL_STENCIL_BACK_WRITEMASK, &back_mask);
+        glStencilMask(~0u);
         const GLint stencil = static_cast<GLint>(render_pass_descriptor.clear_stencil);
         glClearBufferiv(GL_STENCIL, 0, &stencil);
+        glStencilMaskSeparate(GL_FRONT, static_cast<GLuint>(front_mask));
+        glStencilMaskSeparate(GL_BACK, static_cast<GLuint>(back_mask));
     }
 }
 
 void OpenGLBackend::end_render_pass()
 {
-    // OpenGL has no explicit render-pass object. Restore scissor for the next pass.
+    if (!m_discard_attachments.empty())
+    {
+        glInvalidateFramebuffer(GL_FRAMEBUFFER, static_cast<GLsizei>(m_discard_attachments.size()), m_discard_attachments.data());
+        m_discard_attachments.clear();
+    }
+    if (!m_previous_framebuffer_srgb) glDisable(GL_FRAMEBUFFER_SRGB);
     glDisable(GL_SCISSOR_TEST);
 }
 
@@ -1295,5 +1730,4 @@ void OpenGLBackend::copy_texture(const std::uint64_t source, const std::uint64_t
     const GLenum target = to_gl_texture_target(dimension);
     const GLsizei depth = dimension == RHITextureDimension::Cube ? 6 : 1;
     glCopyImageSubData(to_gl_handle(source), target, 0, 0, 0, 0, to_gl_handle(destination), target, 0, 0, 0, 0, static_cast<GLsizei>(width), static_cast<GLsizei>(height), depth);
-}
 }

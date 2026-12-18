@@ -25,6 +25,7 @@ THE SOFTWARE.
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 #include "RHI/Backends/rhi_backend.h"
 
@@ -51,6 +52,8 @@ namespace RHI
         void set_scissor(const RHIScissor& scissor);
 
         void bind_pipeline(const RHIPipeline& pipeline);
+        void bind_vertex_buffer(std::uint32_t binding, std::uint64_t vertex_buffer, std::size_t offset = 0);
+        void bind_index_buffer(std::uint64_t index_buffer);
         void bind_resources(const RHIResourceBindings& bindings);
 
         void draw(std::uint32_t vertex_count, std::uint32_t first_vertex = 0, std::uint32_t instance_count = 1);
@@ -71,9 +74,14 @@ namespace RHI
     private:
         void require_recording() const;
         void require_draw_pipeline() const;
+        void require_shader_resources() const;
+        void require_vertex_input(bool indexed) const;
 
         bool m_recording = false;
         bool m_inside_render_pass = false;
         const RHIPipeline* m_pipeline = nullptr;
+        std::vector<std::uint32_t> m_vertex_bindings;
+        bool m_index_bound = false;
+        bool m_resources_bound = false;
     };
 }

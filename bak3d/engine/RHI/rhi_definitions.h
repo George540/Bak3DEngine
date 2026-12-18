@@ -91,7 +91,13 @@ namespace RHI
         RGB8,
         RGBA8,
         R16F,
-        RGBA16F
+        RGBA16F,
+        RG16F,
+        R32F,
+        RG32F,
+        RGBA32F,
+        SRGB8,
+        SRGBA8
     };
 
     enum class RHIDepthAttachmentType : std::uint8_t
@@ -142,6 +148,29 @@ namespace RHI
         std::uint32_t sample_count = 1;
     };
 
+    enum class RHIPixelDataType : std::uint8_t
+    {
+        UInt8,
+        Float32
+    };
+
+    inline std::size_t texture_component_count(const RHITextureFormat format)
+    {
+        switch (format)
+        {
+            case RHITextureFormat::R8: case RHITextureFormat::R16F: case RHITextureFormat::R32F:
+                return 1;
+            case RHITextureFormat::RG16F: case RHITextureFormat::RG32F:
+                return 2;
+            case RHITextureFormat::RGB8: case RHITextureFormat::SRGB8:
+                return 3;
+            case RHITextureFormat::RGBA8: case RHITextureFormat::SRGBA8:
+            case RHITextureFormat::RGBA16F: case RHITextureFormat::RGBA32F:
+                return 4;
+        }
+        return 0;
+    }
+
     struct RHITextureDescriptor
     {
         const char* debug_name = nullptr;
@@ -155,6 +184,7 @@ namespace RHI
         const std::uint8_t* cube_faces[6] = {};
         std::size_t cube_face_size = 0;
         bool generate_mipmaps = false;
+        RHIPixelDataType data_type = RHIPixelDataType::UInt8;
     };
 
     struct RHISamplerDescriptor
@@ -207,6 +237,122 @@ namespace RHI
         Additive
     };
 
+    enum class RHIVertexFormat : std::uint8_t
+    {
+        Float,
+        Float2,
+        Float3,
+        Float4,
+        Int,
+        Int2,
+        Int3,
+        Int4,
+        UInt,
+        UInt2,
+        UInt3,
+        UInt4,
+        UNorm8x4
+    };
+
+    struct RHIVertexBinding
+    {
+        std::uint32_t binding = 0;
+        std::uint32_t stride = 0;
+        std::uint32_t instance_step_rate = 0; // 0 advances per vertex, 1 per instance
+    };
+
+    struct RHIVertexAttribute
+    {
+        std::uint32_t location = 0;
+        std::uint32_t binding = 0;
+        RHIVertexFormat format = RHIVertexFormat::Float3;
+        std::uint32_t offset = 0;
+    };
+
+    struct RHIVertexInputLayout
+    {
+        std::vector<RHIVertexBinding> bindings;
+        std::vector<RHIVertexAttribute> attributes;
+    };
+
+    enum class RHIBlendFactor : std::uint8_t
+    {
+        Zero,
+        One,
+        SourceColor,
+        OneMinusSourceColor,
+        DestinationColor,
+        OneMinusDestinationColor,
+        SourceAlpha,
+        OneMinusSourceAlpha,
+        DestinationAlpha,
+        OneMinusDestinationAlpha
+    };
+
+    enum class RHIBlendOperation : std::uint8_t
+    {
+        Add,
+        Subtract,
+        ReverseSubtract,
+        Min,
+        Max
+    };
+
+    struct RHIColorBlendAttachment
+    {
+        bool enabled = false;
+        RHIBlendFactor source_color = RHIBlendFactor::One;
+        RHIBlendFactor destination_color = RHIBlendFactor::Zero;
+        RHIBlendFactor source_alpha = RHIBlendFactor::One;
+        RHIBlendFactor destination_alpha = RHIBlendFactor::Zero;
+        RHIBlendOperation color_operation = RHIBlendOperation::Add;
+        RHIBlendOperation alpha_operation = RHIBlendOperation::Add;
+        std::array<bool, 4> write_mask { true, true, true, true };
+    };
+
+    enum class RHILoadOperation : std::uint8_t
+    {
+        Load,
+        Clear,
+        DontCare
+    };
+
+    enum class RHIStoreOperation : std::uint8_t
+    {
+        Store,
+        DontCare
+    };
+
+    struct RHIColorAttachmentOperations
+    {
+        RHILoadOperation load = RHILoadOperation::Load;
+        RHIStoreOperation store = RHIStoreOperation::Store;
+        std::array<float, 4> clear_color { 0.0f, 0.0f, 0.0f, 1.0f };
+    };
+
+    struct RHIDepthStencilOperations
+    {
+        RHILoadOperation depth_load = RHILoadOperation::Load;
+        RHIStoreOperation depth_store = RHIStoreOperation::Store;
+        RHILoadOperation stencil_load = RHILoadOperation::Load;
+        RHIStoreOperation stencil_store = RHIStoreOperation::Store;
+    };
+
+    enum class RHIBindingType : std::uint8_t
+    {
+        UniformBuffer,
+        StorageBuffer,
+        AtomicCounter,
+        Texture
+    };
+
+    struct RHIBindingRequirement
+    {
+        RHIBindingType type = RHIBindingType::UniformBuffer;
+        std::uint32_t slot = 0;
+        bool required = true;
+    };
+
     enum class RHIDepthCompare : std::uint8_t
     {
         Never,
@@ -217,6 +363,41 @@ namespace RHI
         NotEqual,
         GreaterEqual,
         Always
+    };
+
+    enum class RHIFrontFace : std::uint8_t
+    {
+        CounterClockwise,
+        Clockwise
+    };
+
+    enum class RHIFillMode : std::uint8_t
+    {
+        Solid,
+        Wireframe
+    };
+
+    enum class RHIStencilOperation : std::uint8_t
+    {
+        Keep,
+        Zero,
+        Replace,
+        IncrementClamp,
+        DecrementClamp,
+        Invert,
+        IncrementWrap,
+        DecrementWrap
+    };
+
+    struct RHIStencilFace
+    {
+        RHIDepthCompare compare = RHIDepthCompare::Always;
+        RHIStencilOperation fail = RHIStencilOperation::Keep;
+        RHIStencilOperation depth_fail = RHIStencilOperation::Keep;
+        RHIStencilOperation pass = RHIStencilOperation::Keep;
+        std::uint32_t reference = 0;
+        std::uint32_t read_mask = 0xff;
+        std::uint32_t write_mask = 0xff;
     };
 
     enum class RHIUniformType : std::uint8_t
@@ -278,8 +459,8 @@ namespace RHI
     struct RHIRenderPassDescriptor
     {
         std::string debug_name;
-        std::uint64_t render_target = 0; // 0 represents the swapchain/back buffer.
-        std::uint64_t swapchain = 0; // Optional explicit surface selection when rendering to the back buffer.
+        std::uint64_t render_target = 0; // 0 represents the swapchain/back buffer
+        std::uint64_t swapchain = 0; // Optional explicit surface selection when rendering to the back buffer
         std::uint32_t width = 0;
         std::uint32_t height = 0;
         RHIClearFlags clear_flags = RHIClearFlags::None;
@@ -288,10 +469,12 @@ namespace RHI
         std::vector<std::array<float, 4>> color_clear_values;
         float clear_depth = 1.0f;
         std::uint32_t clear_stencil = 0;
+        std::vector<RHIColorAttachmentOperations> color_operations; // replace legacy clear flags when supplied
+        bool use_depth_stencil_operations = false;
+        RHIDepthStencilOperations depth_stencil_operations;
     };
 
-    // GPU argument-buffer layouts use fixed-width fields so they can be generated
-    // by either CPU code or compute shaders on every backend.
+    // GPU argument-buffer layouts use fixed-width fields so they can be generated by either CPU code or compute shaders on every backend
     struct RHIDrawArraysIndirectCommand
     {
         std::uint32_t vertex_count = 0;
@@ -330,6 +513,17 @@ namespace RHI
         bool depth_test = true;
         bool depth_write = true;
         RHIDepthCompare depth_compare = RHIDepthCompare::Less;
+        RHIVertexInputLayout vertex_input;
+        std::vector<RHIColorBlendAttachment> color_blend_attachments; // Empty uses blend_mode for all attachments.
+        std::vector<RHIBindingRequirement> binding_layout;
+        RHIFrontFace front_face = RHIFrontFace::CounterClockwise;
+        RHIFillMode fill_mode = RHIFillMode::Solid;
+        bool depth_bias_enabled = false;
+        float depth_bias_constant = 0.0f;
+        float depth_bias_slope = 0.0f;
+        bool stencil_test = false;
+        RHIStencilFace stencil_front;
+        RHIStencilFace stencil_back;
     };
 
     enum class RHIBackendType

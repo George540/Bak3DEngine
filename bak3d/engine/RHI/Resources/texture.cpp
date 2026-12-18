@@ -49,9 +49,12 @@ namespace RHI
             throw std::invalid_argument("Texture dimensions must be non-zero, cube textures square, and array layer counts non-zero.");
         }
 
-        const std::size_t pixel_size = texture_descriptor.format == RHITextureFormat::R8 ? 1
-                                     : texture_descriptor.format == RHITextureFormat::RGB8 ? 3
-                                     : texture_descriptor.format == RHITextureFormat::R16F ? 1 : 4;
+        const std::size_t components = texture_component_count(texture_descriptor.format);
+        if (!components || (texture_descriptor.data_type != RHIPixelDataType::UInt8 && texture_descriptor.data_type != RHIPixelDataType::Float32))
+        {
+            throw std::invalid_argument("Invalid texture format or pixel data type.");
+        }
+        const std::size_t pixel_size = components * (texture_descriptor.data_type == RHIPixelDataType::Float32 ? sizeof(float) : sizeof(std::uint8_t));
 
         const std::size_t expected_bytes = static_cast<std::size_t>(texture_descriptor.width) * texture_descriptor.height * pixel_size;
         if (texture_descriptor.dimension == RHITextureDimension::Cube)

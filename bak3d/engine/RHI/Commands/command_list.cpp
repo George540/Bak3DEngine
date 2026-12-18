@@ -1,6 +1,7 @@
 #include "command_list.h"
 
 #include <stdexcept>
+#include <algorithm>
 
 #include "RHI/Resources/pipeline.h"
 #include "RHI/Resources/resource_bindings.h"
@@ -22,6 +23,41 @@ namespace RHI
         if (!m_pipeline)
         {
             throw std::logic_error("Bind an RHI pipeline before issuing GPU work.");
+        }
+    }
+
+    void RHICommandList::require_shader_resources() const
+    {
+        if (!m_resources_bound && m_pipeline)
+        {
+            for (const auto& requirement : m_pipeline->get_descriptor().binding_layout)
+            {
+                if (requirement.required)
+                {
+                    throw std::logic_error("Bind required shader resources before issuing GPU work.");
+                }
+            }
+        }
+    }
+
+    void RHICommandList::require_vertex_input(const bool indexed) const
+    {
+        require_draw_pipeline();
+        require_shader_resources();
+        if (!m_inside_render_pass)
+        {
+            throw std::logic_error("Draw calls require an active render pass.");
+        }
+        for (const auto& attribute : m_pipeline->get_descriptor().vertex_input.attributes)
+        {
+            if (std::ranges::find(m_vertex_bindings, attribute.binding) == m_vertex_bindings.end())
+            {
+                throw std::logic_error("Bind every vertex input used by the pipeline before drawing.");
+            }
+        }
+        if (indexed && !m_index_bound)
+        {
+            throw std::logic_error("Bind an index buffer before an indexed draw.");
         }
     }
 
@@ -105,17 +141,55 @@ namespace RHI
 
         pipeline.bind();
         m_pipeline = &pipeline;
+        m_vertex_bindings.clear();
+        m_index_bound = false;
+        m_resources_bound = false;
+    }
+
+    void RHICommandList::bind_vertex_buffer(const std::uint32_t binding, const std::uint64_t vertex_buffer, const std::size_t offset)
+    {
+        require_recording();
+
+        if (!m_pipeline || !m_inside_render_pass || !vertex_buffer)
+        {
+            throw std::logic_error("Bind a graphics pipeline and a valid vertex buffer first.");
+        }
+        const auto& bindings = m_pipeline->get_descriptor().vertex_input.bindings;
+        if (std::ranges::find(bindings, binding, &RHIVertexBinding::binding) == bindings.end())
+        {
+            throw std::invalid_argument("Vertex binding is not present in the pipeline layout.");
+        }
+
+        RHIBackend::active().bind_vertex_buffer(binding, vertex_buffer, offset);
+        if (std::ranges::find(m_vertex_bindings, binding) == m_vertex_bindings.end())
+        {
+            m_vertex_bindings.push_back(binding);
+        }
+    }
+
+    void RHICommandList::bind_index_buffer(const std::uint64_t index_buffer)
+    {
+        require_recording();
+
+        if (!m_pipeline || !m_inside_render_pass || !index_buffer)
+        {
+            throw std::logic_error("Bind a graphics pipeline and a valid index buffer first.");
+        }
+
+        RHIBackend::active().bind_index_buffer(index_buffer);
+        m_index_bound = true;
     }
 
     void RHICommandList::bind_resources(const RHIResourceBindings& bindings)
     {
         require_draw_pipeline();
         bindings.apply(*m_pipeline);
+        m_resources_bound = true;
     }
 
     void RHICommandList::draw(const std::uint32_t vertex_count, const std::uint32_t first_vertex, const std::uint32_t instance_count)
     {
-        require_draw_pipeline();
+        require_vertex_input(false);
 
         if (!m_inside_render_pass)
         {
@@ -127,7 +201,7 @@ namespace RHI
 
     void RHICommandList::draw_indexed(const RHIIndexType index_type, const std::uint32_t index_count, const std::uint32_t first_index, const std::int32_t base_vertex, const std::uint32_t instance_count)
     {
-        require_draw_pipeline();
+        require_vertex_input(true);
 
         if (!m_inside_render_pass)
         {
@@ -139,7 +213,7 @@ namespace RHI
 
     void RHICommandList::draw_indirect(const std::uint64_t argument_buffer, const bool indexed, const RHIIndexType index_type, const std::uint64_t byte_offset)
     {
-        require_draw_pipeline();
+        require_vertex_input(indexed);
 
         if (!m_inside_render_pass)
         {
@@ -151,7 +225,7 @@ namespace RHI
 
     void RHICommandList::draw_multi_indirect(const std::uint64_t argument_buffer, const bool indexed, const std::uint32_t draw_count, const std::uint32_t stride, const RHIIndexType index_type)
     {
-        require_draw_pipeline();
+        require_vertex_input(indexed);
 
         if (!m_inside_render_pass)
         {
@@ -164,6 +238,7 @@ namespace RHI
     void RHICommandList::dispatch(const std::uint32_t groups_x, const std::uint32_t groups_y, const std::uint32_t groups_z)
     {
         require_draw_pipeline();
+        require_shader_resources();
 
         if (m_pipeline->get_descriptor().type != RHIPipelineType::Compute)
         {
@@ -176,6 +251,7 @@ namespace RHI
     void RHICommandList::dispatch_indirect(const std::uint64_t argument_buffer, const std::uint64_t byte_offset)
     {
         require_draw_pipeline();
+        require_shader_resources();
 
         if (m_pipeline->get_descriptor().type != RHIPipelineType::Compute)
         {

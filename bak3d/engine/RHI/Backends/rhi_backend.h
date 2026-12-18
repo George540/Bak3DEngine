@@ -94,6 +94,8 @@ public:
     virtual std::uint64_t create_pipeline(const RHIPipelineDescriptor& desc) = 0;
     virtual void destroy_pipeline(std::uint64_t handle) = 0;
     virtual void bind_pipeline(std::uint64_t handle, const RHIPipelineDescriptor& desc) = 0;
+    virtual void bind_vertex_buffer(std::uint32_t binding, std::uint64_t handle, std::size_t offset) = 0;
+    virtual void bind_index_buffer(std::uint64_t handle) = 0;
     virtual void set_uniform(std::uint64_t pipeline, const char* name, RHIUniformType type, const void* data, std::uint32_t count) = 0;
 
     // Command operations;
