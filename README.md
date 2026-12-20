@@ -74,7 +74,7 @@ Development will start Fall 2026
 | Status | Feature | Description |
 | :---: | :--- | :--- |
 |:ballot_box_with_check:| **Shadows** | With a complex environment scene, implementing CSM shadows will make it even more lively. |
-|:gear:| **PBR Lighting** | A fundamental rendering concept I've been looking forward to implement. PBR Materials as well as HDR and IBL. |
+|:gear:| **PBR Lighting** | **A fundamental rendering concept I've been looking forward to implement. PBR Materials as well as HDR and IBL. |
 |:ballot_box_with_check:| **Deferred Rendering** | Apply the possibility to integrate rendering features at scale and keep it industry standard. Opens up the possibility for multiple lights in scene. |
 |:ballot_box_with_check:| **Compute Pipeline** | Add compute shaders in the Renderer for opening the possibility for more rendering features. |
 |:ballot_box_with_check:| **Advanced GPU Particles** | Particle System is barely keeping up. A new and more capable approach is needed, like compute shaders, new buffer objects, culling, etc. |
@@ -83,7 +83,8 @@ Development will start Fall 2026
 |:ballot_box_with_check:| **Editor Improvements** | New theme, viewport options, and other Scene Graph QoL options for user |
 |:ballot_box_with_check:| **Instanced Static Meshes** | Implement Instancing for all types of meshes, not just for the Particle Systems. |
 |:ballot_box_with_check:| **Geometry and Tessellation Shaders** | Add new types of shaders in the Shader pipeline. |
-|:ballot_box_with_check:| **Bonus: FPV movement** | make camera move around the scene without just being restricted in orbit. |
+|:gear:| **RHI backend** | Abstract GPU commands and hardware communication with an RHI that works well for OpenGL, but opens the doors for other graphics API's. |
+|:ballot_box_with_check:| **Bonus: FPV movement** | make editor camera move around the scene without just being restricted in orbit. |
 
 ### [v1.5 - The Advanced Engine World at Scale](https://github.com/George540/Bak3DEngine/milestone/3)
 | Status | Feature | Description |
@@ -103,14 +104,12 @@ Big Project and just an idea. Taking the engine to the next level that will be m
 | :---: | :--- | :--- |
 |☐| **Editor QoL** | Asset editor visualizers, shader editors, multi-entity editing, etc |
 |☐| **Profile In-Editor Tools** | GPU/CPU timers, breadcrumbs, crash reports, more logs, etc |
-|☐| **RHI Command List** | Implement an RHI to abstract GPU commands for different API's. |
-|☐| **Vulkan** | Implement the Vulkan 1.4 API into the RHI with HLSL and/or Slang support. |
+|☐| **Vulkan** | Implement the Vulkan 1.4 API into the RHI. |
 |☐| **SDL** | Implement SDL as the new input and window library. |
 |☐| **Bindless Rendering** | Make all rendering bindless for all APIs. |
 |☐| **Streaming** | Make textures virtual with texture streaming. |
 |☐| **Skeletal Animation and Physics** | Implement Skeletal Animation, physics, state machines and graph editors. |
-|☐| **Node Graphs** | Make and use Node graphs for animation, compositing, physics and more. |
-|☐| **Uber Shaders** | If ending up using node graphs for shaders, uber shaders or principle shaders can be a great option. |
+|☐| **Node Graphs** | Make and use Node graphs for animation, compositing, physics, computing and more. This will become the engine's default for many things. |
 
 I am open for requests as well as open to any support to help implement these features, although I am willing to try to implement most of these myself whenever I can. Just let me know!
 
@@ -135,7 +134,7 @@ Special thanks to...
 
 3. [Tom Looman](https://www.linkedin.com/in/tomlooman/) and his [Complete Game Optimization for Unreal Engine 5](https://courses.tomlooman.com/p/unrealperformance?coupon_code=COMMUNITY15) course that helped me advance my learning for optimizing games and graphics programs. A lot of his topics have been crucial to understanding numerous concepts I have encountered when designing this engine.
 
-4. Finally, [vblanco20-1](https://github.com/vblanco20-1) for his thorough guide to transitioning to Vulkan a few years later after learning OpenGL. Although this is (currently) an OpenGL project, some of the Vulkan concepts in his guide have been an inspiration for this engine. Attributing to his github repository guide [vkguide.dev](https://vkguide.dev)
+4. Finally, [vblanco20-1](https://github.com/vblanco20-1) for his thorough guide to transitioning to Vulkan a few years later after learning OpenGL. Although this is (currently) an OpenGL project, some of the Vulkan concepts in his guide have been an inspiration for this engine. This also helped me to think GPU programming in the form of an RHI instead of just programming for a specific graphics API. Attributing to his github repository guide [vkguide.dev](https://vkguide.dev)
 
 ## License
 
