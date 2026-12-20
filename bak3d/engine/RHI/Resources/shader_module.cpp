@@ -65,7 +65,7 @@ namespace RHI
     {
         if (m_handle)
         {
-            RHIBackend::active().destroy_shader_module(m_handle);
+            RHIBackend::active().retire_resource(RHIRetiredResourceType::ShaderModule, m_handle);
             m_handle = 0;
         }
     }

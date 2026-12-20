@@ -26,6 +26,7 @@ THE SOFTWARE.
 
 #include <cstdint>
 #include <stdexcept>
+#include <vector>
 
 #include "RHI/rhi_definitions.h"
 
@@ -48,6 +49,20 @@ public:
 
     virtual RHIBackendType get_type() const = 0;
     virtual const RHICapabilities& get_capabilities() const = 0;
+
+    // Synchronization Processing
+    virtual void invalidate_state_cache() = 0;
+    virtual std::uint64_t create_fence() = 0;
+    virtual RHIFenceStatus wait_fence(std::uint64_t fence, std::uint64_t timeout_ns) = 0;
+    virtual void destroy_fence(std::uint64_t fence) = 0;
+    virtual void wait_idle() = 0;
+    virtual std::vector<RHIBindingRequirement> reflect_bindings(std::uint64_t pipeline) = 0;
+
+    // (To be) Render-thread only. Collect after commands have been submitted.
+    void retire_resource(RHIRetiredResourceType type, std::uint64_t handle);
+    void collect_garbage();
+    void drain_garbage();
+    std::uint64_t resource_epoch() const { return m_resource_epoch; }
 
     // GPU resource operations
     virtual std::uint64_t create_buffer(RHIBufferTarget target, std::size_t size, const void* data, RHIBufferUsage usage, const char* debug_name) = 0;
@@ -121,5 +136,11 @@ protected:
     RHIBackend() = default;
 
 private:
+    struct RetiredResource { RHIRetiredResourceType type; std::uint64_t handle; };
+    struct RetirementBatch { std::uint64_t fence; std::vector<RetiredResource> resources; };
+    void destroy_retired(const RetiredResource& resource);
+    std::vector<RetiredResource> m_pending_retirements;
+    std::vector<RetirementBatch> m_retirement_batches;
+    std::uint64_t m_resource_epoch = 0;
     inline static RHIBackend* s_active_backend = nullptr;
 };

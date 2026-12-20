@@ -68,6 +68,7 @@ namespace RHI
             throw std::logic_error("RHI command list is already active.");
         }
 
+        RHIBackend::active().invalidate_state_cache(); // Legacy GL may have changed state between lists.
         m_recording = true;
         m_inside_render_pass = false;
         m_pipeline = nullptr;
@@ -84,6 +85,7 @@ namespace RHI
 
         m_recording = false;
         m_pipeline = nullptr;
+        RHIBackend::active().collect_garbage(); // OpenGL commands have already been issued.
     }
 
     void RHICommandList::begin_render_pass(const RHIRenderPassDescriptor& render_pass_descriptor)
@@ -141,6 +143,16 @@ namespace RHI
 
         pipeline.bind();
         m_pipeline = &pipeline;
+        m_vertex_bindings.clear();
+        m_index_bound = false;
+        m_resources_bound = false;
+    }
+
+    void RHICommandList::invalidate_bindings()
+    {
+        require_recording();
+        RHIBackend::active().invalidate_state_cache();
+        m_pipeline = nullptr;
         m_vertex_bindings.clear();
         m_index_bound = false;
         m_resources_bound = false;
@@ -245,6 +257,12 @@ namespace RHI
             throw std::logic_error("Compute dispatch requires a compute pipeline.");
         }
 
+        const auto& caps = RHIBackend::active().get_capabilities();
+        if (!caps.compute
+            || groups_x > static_cast<std::uint32_t>(caps.max_compute_work_group_count[0])
+            || groups_y > static_cast<std::uint32_t>(caps.max_compute_work_group_count[1])
+            || groups_z > static_cast<std::uint32_t>(caps.max_compute_work_group_count[2]))
+            throw std::invalid_argument("Compute dispatch exceeds device capabilities.");
         RHIBackend::active().dispatch(groups_x, groups_y, groups_z);
     }
 
@@ -258,6 +276,8 @@ namespace RHI
             throw std::logic_error("Indirect compute dispatch requires a compute pipeline.");
         }
 
+        if (!RHIBackend::active().get_capabilities().compute || !argument_buffer || byte_offset % 4 != 0)
+            throw std::invalid_argument("Invalid indirect compute dispatch.");
         RHIBackend::active().dispatch_indirect(argument_buffer, byte_offset);
     }
 
@@ -297,7 +317,7 @@ void RHICommandList::transition_resource(const std::uint64_t handle, const RHIRe
     {
         throw std::invalid_argument("Cannot transition a null resource handle.");
     }
-    if (before == after)
+    if (before == after && before != RHIResourceState::StorageWrite)
     {
         return;
     }

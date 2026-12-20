@@ -50,12 +50,14 @@ namespace RHI
         void apply(const RHIPipeline& pipeline) const;
 
     private:
+        friend class RHIDescriptorCache;
         // Binding structures for slotting different data into the shader modules
         struct BufferBinding
         {
             std::uint32_t slot;
             std::uint64_t handle;
             RHIBufferTarget target;
+            bool operator==(const BufferBinding&) const = default;
         };
 
         struct TextureBinding
@@ -64,6 +66,7 @@ namespace RHI
             std::uint64_t texture;
             std::uint64_t sampler;
             RHITextureDimension dimension;
+            bool operator==(const TextureBinding&) const = default;
         };
 
         struct UniformValue
@@ -72,7 +75,10 @@ namespace RHI
             RHIUniformType type;
             std::uint32_t count;
             std::vector<std::byte> bytes;
+            bool operator==(const UniformValue&) const = default;
         };
+
+        bool operator==(const RHIResourceBindings&) const = default;
 
         std::vector<BufferBinding> m_buffers;
         std::vector<TextureBinding> m_textures;

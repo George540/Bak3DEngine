@@ -25,17 +25,65 @@ THE SOFTWARE.
 #include "pipeline.h"
 
 #include <stdexcept>
+#include <algorithm>
 #include <utility>
 
 namespace RHI
 {
     RHIPipeline::RHIPipeline(const RHIPipelineDescriptor& pipeline_descriptor) :
-        m_pipeline_descriptor(pipeline_descriptor),
-        m_handle(RHIBackend::active().create_pipeline(pipeline_descriptor))
+        m_pipeline_descriptor(pipeline_descriptor)
     {
+        auto& backend = RHIBackend::active();
+        const auto& backend_capabilities = backend.get_capabilities();
+
+        if ((pipeline_descriptor.type == RHIPipelineType::Compute && !backend_capabilities.compute)
+            || (pipeline_descriptor.fill_mode == RHIFillMode::Wireframe && !backend_capabilities.wireframe)
+            || (pipeline_descriptor.color_blend_attachments.size() > 1 && !backend_capabilities.independent_blend)
+            || (pipeline_descriptor.reflect_bindings && !backend_capabilities.shader_reflection))
+        {
+            throw std::invalid_argument("Pipeline requests an unsupported device feature.");
+        }
+
+        m_handle = backend.create_pipeline(pipeline_descriptor);
         if (!m_handle)
         {
             throw std::runtime_error("Backend failed to create pipeline.");
+        }
+
+        if (m_pipeline_descriptor.reflect_bindings)
+        {
+            try
+            {
+                if (!backend_capabilities.shader_reflection)
+                {
+                    throw std::runtime_error("Shader reflection is unsupported.");
+                }
+
+                const auto reflected = RHIBackend::active().reflect_bindings(m_handle);
+
+                auto matches = [](const auto& a, const auto& b) { return a.type == b.type && a.slot == b.slot; };
+
+                for (const auto& declared : m_pipeline_descriptor.binding_layout)
+                {
+                    if (declared.required && !std::ranges::any_of(reflected, [&](const auto& r) { return matches(declared, r); }))
+                    {
+                        throw std::invalid_argument("Declared required binding was not found in the linked shader.");
+                    }
+                }
+                for (const auto& binding : reflected)
+                {
+                    if (!std::ranges::any_of(m_pipeline_descriptor.binding_layout, [&](const auto& r) { return matches(binding, r); }))
+                    {
+                        m_pipeline_descriptor.binding_layout.push_back(binding);
+                    }
+                }
+            }
+            catch (...)
+            {
+                RHIBackend::active().destroy_pipeline(m_handle);
+                m_handle = 0;
+                throw;
+            }
         }
     }
 
@@ -70,7 +118,7 @@ namespace RHI
     {
         if (m_handle)
         {
-            RHIBackend::active().destroy_pipeline(m_handle);
+            RHIBackend::active().retire_resource(RHIRetiredResourceType::Pipeline, m_handle);
             m_handle = 0;
         }
     }

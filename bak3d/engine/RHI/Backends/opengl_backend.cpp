@@ -121,6 +121,7 @@ namespace
     {
         switch (format)
         {
+            case RHITextureFormat::Count: throw std::invalid_argument("Invalid texture format.");
             case RHITextureFormat::R8:
                 internal_format = GL_R8;
                 pixel_format = GL_RED;
@@ -377,7 +378,6 @@ bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
         return false;
     }
     m_window = window;
-    RHIBackend::set_active(this);
 
     initialize_debug_output();
     glGetError(); // Clear any context-setup error before normal rendering.
@@ -387,6 +387,33 @@ bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
     m_capabilities.device_name = renderer ? renderer : "Unknown OpenGL device";
     glGetIntegerv(GL_MAJOR_VERSION, &m_capabilities.api_major);
     glGetIntegerv(GL_MINOR_VERSION, &m_capabilities.api_minor);
+
+    if (m_capabilities.api_major < 4 || (m_capabilities.api_major == 4 && m_capabilities.api_minor < 3))
+    {
+        B3D_LOG_ERROR("The OpenGL RHI requires OpenGL 4.3 or newer.");
+        m_window = nullptr;
+        return false;
+    }
+    RHIBackend::set_active(this);
+    m_capabilities.compute = true;
+    m_capabilities.independent_blend = true;
+    m_capabilities.shader_reflection = true;
+    m_capabilities.gpu_fences = true;
+    m_capabilities.wireframe = true;
+    glGetIntegerv(GL_MAX_DRAW_BUFFERS, &m_capabilities.max_color_attachments);
+    GLint max_framebuffer_attachments = 0;
+    glGetIntegerv(GL_MAX_COLOR_ATTACHMENTS, &max_framebuffer_attachments);
+    m_capabilities.max_color_attachments = (std::min)(m_capabilities.max_color_attachments, max_framebuffer_attachments);
+    glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &m_capabilities.max_vertex_attributes);
+    glGetIntegerv(GL_MAX_COMBINED_TEXTURE_IMAGE_UNITS, &m_capabilities.max_texture_units);
+    for (std::size_t i = 0; i < m_capabilities.texture_formats.size(); ++i)
+    {
+        GLint internal_format = 0, supported = GL_FALSE;
+        GLenum pixel_format = GL_RGBA;
+        to_gl_texture_format(static_cast<RHITextureFormat>(i), internal_format, pixel_format);
+        glGetInternalformativ(GL_TEXTURE_2D, static_cast<GLenum>(internal_format), GL_INTERNALFORMAT_SUPPORTED, 1, &supported);
+        m_capabilities.texture_formats[i] = supported == GL_TRUE;
+    }
 
     B3D_LOG_INFO("OpenGL backend: %s (%s)", m_capabilities.device_name.c_str(), version ? version : "unknown version");
 
@@ -406,6 +433,8 @@ bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
 
 void OpenGLBackend::shutdown()
 {
+    drain_garbage();
+    invalidate_state_cache();
     for (const auto& data : m_vertex_arrays | std::views::values)
     {
         const GLuint array = data.array;
@@ -417,6 +446,132 @@ void OpenGLBackend::shutdown()
     m_window = nullptr;
     m_swapchains.clear();
     m_capabilities = {};
+}
+
+void OpenGLBackend::invalidate_state_cache()
+{
+    m_cached_pipeline = 0;
+    m_bound_graphics_pipeline = 0;
+    m_cached_buffers.clear();
+    m_cached_textures.clear();
+    m_cached_samplers.clear();
+}
+
+std::uint64_t OpenGLBackend::create_fence()
+{
+    return static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0)));
+}
+
+RHIFenceStatus OpenGLBackend::wait_fence(const std::uint64_t fence, const std::uint64_t timeout_ns)
+{
+    if (!fence)
+    {
+        return RHIFenceStatus::Failed;
+    }
+
+    const auto sync = reinterpret_cast<GLsync>(static_cast<std::uintptr_t>(fence));
+    const GLenum result = glClientWaitSync(sync, GL_SYNC_FLUSH_COMMANDS_BIT, timeout_ns);
+
+    if (result == GL_ALREADY_SIGNALED || result == GL_CONDITION_SATISFIED)
+    {
+        return RHIFenceStatus::Signaled;
+    }
+
+    return result == GL_TIMEOUT_EXPIRED ? RHIFenceStatus::Timeout : RHIFenceStatus::Failed;
+}
+
+void OpenGLBackend::destroy_fence(const std::uint64_t fence)
+{
+    if (fence)
+    {
+        glDeleteSync(reinterpret_cast<GLsync>(static_cast<std::uintptr_t>(fence)));
+    }
+}
+
+void OpenGLBackend::wait_idle()
+{
+    glFinish();
+}
+
+std::vector<RHIBindingRequirement> OpenGLBackend::reflect_bindings(const std::uint64_t pipeline)
+{
+    const GLuint program = to_gl_handle(pipeline);
+    std::vector<RHIBindingRequirement> result;
+
+    auto add = [&](const RHIBindingType type, const GLint slot)
+    {
+        if (slot < 0)
+        {
+            return;
+        }
+
+        const auto index = static_cast<std::uint32_t>(slot);
+        if (!std::ranges::any_of(result, [&](const auto& r) { return r.type == type && r.slot == index; }))
+        {
+            result.push_back( {.type = type, .slot = index, .required = true } );
+        }
+    };
+
+    auto reflect_blocks = [&](const GLenum interface, const RHIBindingType type)
+    {
+        GLint count = 0;
+        glGetProgramInterfaceiv(program, interface, GL_ACTIVE_RESOURCES, &count);
+        const GLenum property = GL_BUFFER_BINDING;
+
+        for (GLint i = 0; i < count; ++i)
+        {
+            GLint binding = 0;
+            glGetProgramResourceiv(program, interface, static_cast<GLuint>(i), 1, &property, 1, nullptr, &binding);
+            add(type, binding);
+        }
+    };
+
+    reflect_blocks(GL_UNIFORM_BLOCK, RHIBindingType::UniformBuffer);
+    reflect_blocks(GL_SHADER_STORAGE_BLOCK, RHIBindingType::StorageBuffer);
+    reflect_blocks(GL_ATOMIC_COUNTER_BUFFER, RHIBindingType::AtomicCounter);
+
+    auto is_sampler = [](const GLenum type)
+    {
+        switch (type)
+        {
+            case GL_SAMPLER_1D: case GL_SAMPLER_2D: case GL_SAMPLER_3D: case GL_SAMPLER_CUBE:
+            case GL_SAMPLER_1D_SHADOW: case GL_SAMPLER_2D_SHADOW: case GL_SAMPLER_CUBE_SHADOW:
+            case GL_SAMPLER_1D_ARRAY: case GL_SAMPLER_2D_ARRAY: case GL_SAMPLER_1D_ARRAY_SHADOW:
+            case GL_SAMPLER_2D_ARRAY_SHADOW: case GL_SAMPLER_CUBE_MAP_ARRAY: case GL_SAMPLER_CUBE_MAP_ARRAY_SHADOW:
+            case GL_SAMPLER_2D_MULTISAMPLE: case GL_SAMPLER_2D_MULTISAMPLE_ARRAY:
+            case GL_INT_SAMPLER_1D: case GL_INT_SAMPLER_2D: case GL_INT_SAMPLER_3D: case GL_INT_SAMPLER_CUBE:
+            case GL_INT_SAMPLER_1D_ARRAY: case GL_INT_SAMPLER_2D_ARRAY: case GL_INT_SAMPLER_CUBE_MAP_ARRAY:
+            case GL_INT_SAMPLER_2D_MULTISAMPLE: case GL_INT_SAMPLER_2D_MULTISAMPLE_ARRAY:
+            case GL_UNSIGNED_INT_SAMPLER_1D: case GL_UNSIGNED_INT_SAMPLER_2D: case GL_UNSIGNED_INT_SAMPLER_3D:
+            case GL_UNSIGNED_INT_SAMPLER_CUBE: case GL_UNSIGNED_INT_SAMPLER_1D_ARRAY: case GL_UNSIGNED_INT_SAMPLER_2D_ARRAY:
+            case GL_UNSIGNED_INT_SAMPLER_CUBE_MAP_ARRAY: case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE:
+            case GL_UNSIGNED_INT_SAMPLER_2D_MULTISAMPLE_ARRAY: return true;
+            default: return false;
+        }
+    };
+
+    GLint count = 0;
+    glGetProgramInterfaceiv(program, GL_UNIFORM, GL_ACTIVE_RESOURCES, &count);
+
+    constexpr GLenum properties[] = { GL_TYPE, GL_LOCATION, GL_BLOCK_INDEX, GL_ARRAY_SIZE };
+
+    for (GLint i = 0; i < count; ++i)
+    {
+        GLint values[4] = {};
+        glGetProgramResourceiv(program, GL_UNIFORM, static_cast<GLuint>(i), 4, properties, 4, nullptr, values);
+        if (!is_sampler(static_cast<GLenum>(values[0])) || values[1] < 0 || values[2] != -1)
+        {
+            continue;
+        }
+
+        for (GLint element = 0; element < values[3]; ++element)
+        {
+            GLint slot = 0;
+            glGetUniformiv(program, values[1] + element, &slot);
+            add(RHIBindingType::Texture, slot);
+        }
+    }
+    return result;
 }
 
 std::uint64_t OpenGLBackend::create_buffer(const RHIBufferTarget target, const std::size_t size, const void* data, const RHIBufferUsage usage, const char* debug_name)
@@ -439,6 +594,8 @@ std::uint64_t OpenGLBackend::create_buffer(const RHIBufferTarget target, const s
 
 void OpenGLBackend::destroy_buffer(const std::uint64_t handle)
 {
+    m_cached_buffers.clear();
+
     const GLuint gl_handle = to_gl_handle(handle);
     if (gl_handle != 0)
     {
@@ -472,7 +629,14 @@ void OpenGLBackend::update_buffer(const std::uint64_t handle, const RHIBufferTar
 
 void OpenGLBackend::bind_buffer_at(const std::uint64_t handle, const RHIBufferTarget target, const std::uint32_t binding)
 {
+    const auto key = (static_cast<std::uint64_t>(target) << 32) | binding;
+    if (const auto it = m_cached_buffers.find(key); it != m_cached_buffers.end() && it->second == handle)
+    {
+        return;
+    }
+
     glBindBufferBase(to_gl_target(target), binding, to_gl_handle(handle));
+    m_cached_buffers[key] = handle;
 }
 
 void OpenGLBackend::clear_storage_buffer(const std::uint64_t handle)
@@ -520,51 +684,93 @@ void OpenGLBackend::insert_barrier(const RHIBarrier barrier)
 
 void OpenGLBackend::transition_resource(const std::uint64_t handle, const RHIResourceKind kind, const RHIResourceState before, const RHIResourceState after)
 {
-    if (!handle || before == after) return;
+    if (!handle || (before == after && before != RHIResourceState::StorageWrite)) return;
 
     GLbitfield bits = 0;
     if (kind == RHIResourceKind::Buffer)
     {
-        if (before == RHIResourceState::StorageWrite) bits |= GL_SHADER_STORAGE_BARRIER_BIT;
-        if (before == RHIResourceState::CopyDestination) bits |= GL_BUFFER_UPDATE_BARRIER_BIT;
+        if (before == RHIResourceState::StorageWrite)
+        {
+            bits |= GL_SHADER_STORAGE_BARRIER_BIT;
+        }
+        if (before == RHIResourceState::CopyDestination)
+        {
+            bits |= GL_BUFFER_UPDATE_BARRIER_BIT;
+        }
+
         switch (after)
         {
-        case RHIResourceState::StorageRead:
-        case RHIResourceState::StorageWrite: bits |= GL_SHADER_STORAGE_BARRIER_BIT; break;
-        case RHIResourceState::ShaderRead: bits |= GL_UNIFORM_BARRIER_BIT; break;
-        case RHIResourceState::CopySource:
-        case RHIResourceState::CopyDestination: bits |= GL_BUFFER_UPDATE_BARRIER_BIT; break;
-        case RHIResourceState::IndirectArgument: bits |= GL_COMMAND_BARRIER_BIT; break;
-        case RHIResourceState::VertexBuffer: bits |= GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT; break;
-        case RHIResourceState::IndexBuffer: bits |= GL_ELEMENT_ARRAY_BARRIER_BIT; break;
-        default: break;
+            case RHIResourceState::StorageRead:
+            case RHIResourceState::StorageWrite: bits |= GL_SHADER_STORAGE_BARRIER_BIT; break;
+            case RHIResourceState::ShaderRead: bits |= GL_UNIFORM_BARRIER_BIT; break;
+            case RHIResourceState::CopySource:
+            case RHIResourceState::CopyDestination: bits |= GL_BUFFER_UPDATE_BARRIER_BIT; break;
+            case RHIResourceState::IndirectArgument: bits |= GL_COMMAND_BARRIER_BIT; break;
+            case RHIResourceState::VertexBuffer: bits |= GL_VERTEX_ATTRIB_ARRAY_BARRIER_BIT; break;
+            case RHIResourceState::IndexBuffer: bits |= GL_ELEMENT_ARRAY_BARRIER_BIT; break;
+            default: break;
         }
     }
     else
     {
         if (before == RHIResourceState::RenderTarget || before == RHIResourceState::DepthWrite)
+        {
             bits |= GL_FRAMEBUFFER_BARRIER_BIT;
-        if (before == RHIResourceState::StorageWrite) bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT;
-        if (before == RHIResourceState::CopyDestination) bits |= GL_TEXTURE_UPDATE_BARRIER_BIT;
+        }
+        if (before == RHIResourceState::StorageWrite)
+        {
+            bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT;
+        }
+        if (before == RHIResourceState::CopyDestination)
+        {
+            bits |= GL_TEXTURE_UPDATE_BARRIER_BIT;
+        }
+
         switch (after)
         {
-        case RHIResourceState::ShaderRead: bits |= GL_TEXTURE_FETCH_BARRIER_BIT; break;
-        case RHIResourceState::RenderTarget:
-        case RHIResourceState::DepthWrite: bits |= GL_FRAMEBUFFER_BARRIER_BIT; break;
-        case RHIResourceState::StorageRead:
-        case RHIResourceState::StorageWrite: bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT; break;
-        case RHIResourceState::CopySource:
-        case RHIResourceState::CopyDestination: bits |= GL_TEXTURE_UPDATE_BARRIER_BIT; break;
-        case RHIResourceState::Present: bits |= GL_FRAMEBUFFER_BARRIER_BIT; break;
-        default: break;
+            case RHIResourceState::ShaderRead:
+                bits |= GL_TEXTURE_FETCH_BARRIER_BIT;
+                break;
+            case RHIResourceState::RenderTarget:
+            case RHIResourceState::DepthWrite:
+                bits |= GL_FRAMEBUFFER_BARRIER_BIT;
+                break;
+            case RHIResourceState::StorageRead:
+            case RHIResourceState::StorageWrite:
+                bits |= GL_SHADER_IMAGE_ACCESS_BARRIER_BIT;
+                break;
+            case RHIResourceState::CopySource:
+            case RHIResourceState::CopyDestination:
+                bits |= GL_TEXTURE_UPDATE_BARRIER_BIT;
+                break;
+            case RHIResourceState::Present:
+                bits |= GL_FRAMEBUFFER_BARRIER_BIT;
+                break;
+            default: break;
         }
     }
 
-    if (bits) glMemoryBarrier(bits);
+    if (bits)
+    {
+        glMemoryBarrier(bits);
+    }   
 }
 
 std::uint64_t OpenGLBackend::create_render_target(const RHIRenderTargetDescriptor& render_target_descriptor)
 {
+    if (render_target_descriptor.color_attachments.size() > static_cast<std::size_t>(m_capabilities.max_color_attachments))
+    {
+        throw std::invalid_argument("Render target exceeds the color attachment limit.");
+    }
+
+    for (const auto& attachment : render_target_descriptor.color_attachments)
+    {
+        if (!m_capabilities.supports_format(attachment.format))
+        {
+            throw std::invalid_argument("Unsupported render target format.");
+        }
+    }
+
     // Validations
     if (!render_target_descriptor.width || !render_target_descriptor.height || !render_target_descriptor.sample_count) // equal to zero
     {
@@ -611,18 +817,27 @@ std::uint64_t OpenGLBackend::create_render_target(const RHIRenderTargetDescripto
 
 void OpenGLBackend::release_render_target_attachments(RenderTargetData& target, const bool preserve_owned_depth)
 {
+    m_cached_textures.clear();
+
     for (const std::uint32_t texture : target.color_attachments)
     {
         const GLuint id = texture;
         glDeleteTextures(1, &id);
     }
+
     target.color_attachments.clear();
+
     if (target.depth_texture && target.render_target_descriptor.depth_type != RHIDepthAttachmentType::SharedTexture && !preserve_owned_depth)
     {
         const GLuint id = target.depth_texture;
         glDeleteTextures(1, &id);
     }
-    if (target.render_target_descriptor.depth_type == RHIDepthAttachmentType::SharedTexture || !preserve_owned_depth) target.depth_texture = 0;
+
+    if (target.render_target_descriptor.depth_type == RHIDepthAttachmentType::SharedTexture || !preserve_owned_depth)
+    {
+        target.depth_texture = 0;
+    }
+
     if (target.depth_renderbuffer)
     {
         const GLuint id = target.depth_renderbuffer;
@@ -633,6 +848,7 @@ void OpenGLBackend::release_render_target_attachments(RenderTargetData& target, 
 
 void OpenGLBackend::build_render_target(RenderTargetData& target)
 {
+    m_cached_textures.clear();
     glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
     release_render_target_attachments(target, true);
 
@@ -999,6 +1215,12 @@ void OpenGLBackend::present(const std::uint64_t handle)
 
 std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
 {
+    if (!m_capabilities.supports_format(desc.format))
+    {
+        throw std::invalid_argument("Unsupported texture format.");
+    }
+
+    m_cached_textures.clear();
     GLint internal_format = 0;
     GLenum pixel_format = GL_RGBA;
 
@@ -1061,6 +1283,8 @@ std::uint64_t OpenGLBackend::create_texture(const RHITextureDescriptor& desc)
 
 void OpenGLBackend::destroy_texture(const std::uint64_t handle)
 {
+    m_cached_textures.clear();
+
     const GLuint texture = to_gl_handle(handle);
     if (texture)
     {
@@ -1070,12 +1294,26 @@ void OpenGLBackend::destroy_texture(const std::uint64_t handle)
 
 void OpenGLBackend::bind_texture(const std::uint64_t handle, const RHITextureDimension dimension, const std::uint32_t slot)
 {
+    if (slot >= static_cast<std::uint32_t>(m_capabilities.max_texture_units))
+    {
+        throw std::out_of_range("Texture slot exceeds device limits.");
+    }
+
+    if (const auto it = m_cached_textures.find(slot); it != m_cached_textures.end()
+        && it->second.handle == handle && it->second.dimension == dimension)
+    {
+        return;
+    }
+
     glActiveTexture(GL_TEXTURE0 + slot);
     glBindTexture(to_gl_texture_target(dimension), to_gl_handle(handle));
+    m_cached_textures[slot] = { .handle = handle, .dimension = dimension };
 }
 
 void OpenGLBackend::unbind_texture(const RHITextureDimension dimension, const std::uint32_t slot)
 {
+    m_cached_textures.erase(slot);
+
     glActiveTexture(GL_TEXTURE0 + slot);
     glBindTexture(to_gl_texture_target(dimension), 0);
 }
@@ -1100,8 +1338,9 @@ std::uint64_t OpenGLBackend::create_sampler(const RHISamplerDescriptor& desc, co
 
 void OpenGLBackend::destroy_sampler(const std::uint64_t handle)
 {
-    const GLuint sampler = to_gl_handle(handle);
+    m_cached_samplers.clear();
 
+    const GLuint sampler = to_gl_handle(handle);
     if (sampler)
     {
         glDeleteSamplers(1, &sampler);
@@ -1110,7 +1349,13 @@ void OpenGLBackend::destroy_sampler(const std::uint64_t handle)
 
 void OpenGLBackend::bind_sampler(const std::uint64_t handle, const std::uint32_t slot)
 {
+    if (const auto it = m_cached_samplers.find(slot); it != m_cached_samplers.end() && it->second == handle)
+    {
+        return;
+    }
+
     glBindSampler(slot, to_gl_handle(handle));
+    m_cached_samplers[slot] = handle;
 }
 
 std::uint64_t OpenGLBackend::create_shader_module(const RHIShaderStage stage, const char* source, const char* debug_name)
@@ -1317,6 +1562,13 @@ std::uint64_t OpenGLBackend::create_pipeline(const RHIPipelineDescriptor& pipeli
 
 void OpenGLBackend::destroy_pipeline(const std::uint64_t handle)
 {
+    m_uniform_locations.erase(handle);
+
+    if (m_cached_pipeline == handle)
+    {
+        m_cached_pipeline = 0;
+    }
+
     if (const GLuint program = to_gl_handle(handle))
     {
         if (const auto it = m_vertex_arrays.find(handle); it != m_vertex_arrays.end())
@@ -1335,7 +1587,14 @@ void OpenGLBackend::destroy_pipeline(const std::uint64_t handle)
 
 void OpenGLBackend::bind_pipeline(const std::uint64_t handle, const RHIPipelineDescriptor& pipeline_descriptor)
 {
+    if (m_cached_pipeline == handle && handle)
+    {
+        return;
+    }
+
     glUseProgram(to_gl_handle(handle));
+
+    m_cached_pipeline = handle;
 
     if (pipeline_descriptor.type == RHIPipelineType::Compute)
     {
@@ -1456,7 +1715,10 @@ void OpenGLBackend::bind_index_buffer(const std::uint64_t handle)
 void OpenGLBackend::set_uniform(const std::uint64_t pipeline, const char* name, const RHIUniformType type, const void* data, const std::uint32_t count)
 {
     const GLuint program = to_gl_handle(pipeline);
-    const GLint location = glGetUniformLocation(program, name);
+    auto& locations = m_uniform_locations[pipeline];
+    auto [it, inserted] = locations.try_emplace(name, -1);
+    if (inserted) it->second = glGetUniformLocation(program, name);
+    const GLint location = it->second;
 
     if (location < 0)
     {

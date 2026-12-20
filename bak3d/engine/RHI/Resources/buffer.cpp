@@ -16,7 +16,7 @@ namespace RHI
     {
         if (m_handle != 0)
         {
-            RHIBackend::active().destroy_buffer(m_handle);
+            RHIBackend::active().retire_resource(RHIRetiredResourceType::Buffer, m_handle);
         }
     }
 

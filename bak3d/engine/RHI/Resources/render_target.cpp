@@ -119,7 +119,7 @@ namespace RHI
     {
         if (m_handle)
         {
-            RHIBackend::active().destroy_render_target(m_handle);
+            RHIBackend::active().retire_resource(RHIRetiredResourceType::RenderTarget, m_handle);
             m_handle = 0;
         }
     }

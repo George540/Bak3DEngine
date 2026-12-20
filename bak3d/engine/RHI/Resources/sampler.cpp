@@ -68,7 +68,7 @@ namespace RHI
     {
         if (m_handle)
         {
-            RHIBackend::active().destroy_sampler(m_handle);
+            RHIBackend::active().retire_resource(RHIRetiredResourceType::Sampler, m_handle);
             m_handle = 0;
         }
     }

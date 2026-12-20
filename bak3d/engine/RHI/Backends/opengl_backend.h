@@ -46,6 +46,12 @@ public:
 
     RHIBackendType get_type() const override { return RHIBackendType::OpenGL; }
     const RHICapabilities& get_capabilities() const override { return m_capabilities; }
+    void invalidate_state_cache() override;
+    std::uint64_t create_fence() override;
+    RHIFenceStatus wait_fence(std::uint64_t fence, std::uint64_t timeout_ns) override;
+    void destroy_fence(std::uint64_t fence) override;
+    void wait_idle() override;
+    std::vector<RHIBindingRequirement> reflect_bindings(std::uint64_t pipeline) override;
 
     // Buffers
     std::uint64_t create_buffer(RHIBufferTarget target, std::size_t size, const void* data, RHIBufferUsage usage, const char* debug_name) override;
@@ -134,21 +140,33 @@ private:
     void build_render_target(RenderTargetData& target);
     void release_render_target_attachments(RenderTargetData& target, bool preserve_owned_depth = false);
 
+    // Resources
     struct VertexArrayData
     {
         std::uint32_t array = 0;
         std::unordered_map<std::uint32_t, std::uint32_t> strides;
     };
     std::unordered_map<std::uint64_t, VertexArrayData> m_vertex_arrays;
+    std::uint64_t m_cached_pipeline = 0;
+    std::unordered_map<std::uint64_t, std::uint64_t> m_cached_buffers;
+    struct TextureBinding
+    {
+        std::uint64_t handle;
+        RHITextureDimension dimension;
+    };
+    std::unordered_map<std::uint32_t, TextureBinding> m_cached_textures;
+    std::unordered_map<std::uint32_t, std::uint64_t> m_cached_samplers;
+    std::unordered_map<std::uint64_t, std::unordered_map<std::string, int>> m_uniform_locations;
+    std::unordered_map<std::uint64_t, RenderTargetData> m_render_targets;
+    std::uint64_t m_next_render_target_handle = 1;
+    std::unordered_map<std::uint64_t, SwapchainData> m_swapchains;
+    std::uint64_t m_next_swapchain_handle = 1;
 
+    // Capabilities and Operations
     RHICapabilities m_capabilities;
     std::uint64_t m_bound_graphics_pipeline = 0;
     std::vector<std::uint32_t> m_discard_attachments;
     bool m_previous_framebuffer_srgb = false;
     GLFWwindow* m_window = nullptr; // Borrowed from the platform layer
-    std::unordered_map<std::uint64_t, RenderTargetData> m_render_targets;
-    std::uint64_t m_next_render_target_handle = 1;
-    std::unordered_map<std::uint64_t, SwapchainData> m_swapchains;
-    std::uint64_t m_next_swapchain_handle = 1;
 };
 

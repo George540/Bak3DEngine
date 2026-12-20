@@ -79,6 +79,7 @@ namespace RHI
                 }
 
                 ImGui_ImplOpenGL3_RenderDrawData(draw_data);
+                command_list.invalidate_bindings();
             }
 
             ~OpenGLImGuiRenderer() override

@@ -127,7 +127,7 @@ namespace RHI
     {
         if (m_handle)
         {
-            RHIBackend::active().destroy_texture(m_handle);
+            RHIBackend::active().retire_resource(RHIRetiredResourceType::Texture, m_handle);
             m_handle = 0;
         }
     }

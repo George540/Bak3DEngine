@@ -52,6 +52,8 @@ namespace RHI
         void set_scissor(const RHIScissor& scissor);
 
         void bind_pipeline(const RHIPipeline& pipeline);
+        // Call after external graphics API commands. Rebind the pipeline and resources afterward.
+        void invalidate_bindings();
         void bind_vertex_buffer(std::uint32_t binding, std::uint64_t vertex_buffer, std::size_t offset = 0);
         void bind_index_buffer(std::uint64_t index_buffer);
         void bind_resources(const RHIResourceBindings& bindings);

@@ -60,20 +60,37 @@ namespace RHI
         Texture
     };
 
+    enum class RHIRetiredResourceType : std::uint8_t
+    {
+        Buffer,
+        Texture,
+        Sampler,
+        ShaderModule,
+        Pipeline,
+        RenderTarget
+    };
+
+    enum class RHIFenceStatus : std::uint8_t
+    {
+        Signaled,
+        Timeout,
+        Failed
+    };
+
     enum class RHIResourceState : std::uint8_t
     {
-        Undefined,
-        RenderTarget,
-        DepthWrite,
-        ShaderRead,
-        StorageRead,
-        StorageWrite,
-        CopySource,
-        CopyDestination,
-        IndirectArgument,
-        VertexBuffer,
-        IndexBuffer,
-        Present
+        Undefined, // No valid previous contents are assumed
+        RenderTarget, // Used for rendering color output
+        DepthWrite, // Used for depth output
+        ShaderRead, // Read by a shader
+        StorageRead, // Read through storage access
+        StorageWrite, // Written through storage access
+        CopySource, // Source of a copy
+        CopyDestination, // Destination of a copy
+        IndirectArgument, // GPU draw of dispatch arguments
+        VertexBuffer, // Vertex input
+        IndexBuffer, // Index input
+        Present // Present final state
     };
 
     enum class RHITextureDimension : std::uint8_t
@@ -97,7 +114,8 @@ namespace RHI
         RG32F,
         RGBA32F,
         SRGB8,
-        SRGBA8
+        SRGBA8,
+        Count
     };
 
     enum class RHIDepthAttachmentType : std::uint8_t
@@ -167,6 +185,8 @@ namespace RHI
             case RHITextureFormat::RGBA8: case RHITextureFormat::SRGBA8:
             case RHITextureFormat::RGBA16F: case RHITextureFormat::RGBA32F:
                 return 4;
+            case RHITextureFormat::Count:
+                return 0;
         }
         return 0;
     }
@@ -259,6 +279,7 @@ namespace RHI
         std::uint32_t binding = 0;
         std::uint32_t stride = 0;
         std::uint32_t instance_step_rate = 0; // 0 advances per vertex, 1 per instance
+        bool operator==(const RHIVertexBinding&) const = default;
     };
 
     struct RHIVertexAttribute
@@ -267,12 +288,14 @@ namespace RHI
         std::uint32_t binding = 0;
         RHIVertexFormat format = RHIVertexFormat::Float3;
         std::uint32_t offset = 0;
+        bool operator==(const RHIVertexAttribute&) const = default;
     };
 
     struct RHIVertexInputLayout
     {
         std::vector<RHIVertexBinding> bindings;
         std::vector<RHIVertexAttribute> attributes;
+        bool operator==(const RHIVertexInputLayout&) const = default;
     };
 
     enum class RHIBlendFactor : std::uint8_t
@@ -308,6 +331,7 @@ namespace RHI
         RHIBlendOperation color_operation = RHIBlendOperation::Add;
         RHIBlendOperation alpha_operation = RHIBlendOperation::Add;
         std::array<bool, 4> write_mask { true, true, true, true };
+        bool operator==(const RHIColorBlendAttachment&) const = default;
     };
 
     enum class RHILoadOperation : std::uint8_t
@@ -351,6 +375,7 @@ namespace RHI
         RHIBindingType type = RHIBindingType::UniformBuffer;
         std::uint32_t slot = 0;
         bool required = true;
+        bool operator==(const RHIBindingRequirement&) const = default;
     };
 
     enum class RHIDepthCompare : std::uint8_t
@@ -398,6 +423,7 @@ namespace RHI
         std::uint32_t reference = 0;
         std::uint32_t read_mask = 0xff;
         std::uint32_t write_mask = 0xff;
+        bool operator==(const RHIStencilFace&) const = default;
     };
 
     enum class RHIUniformType : std::uint8_t
@@ -524,6 +550,8 @@ namespace RHI
         bool stencil_test = false;
         RHIStencilFace stencil_front;
         RHIStencilFace stencil_back;
+        bool reflect_bindings = false;
+        bool operator==(const RHIPipelineDescriptor&) const = default;
     };
 
     enum class RHIBackendType
@@ -584,5 +612,20 @@ namespace RHI
         int max_geometry_output_vertices = 0;
         int max_geometry_output_components = 0;
         int max_geometry_shader_invocations = 0;
+        bool compute = false;
+        bool independent_blend = false;
+        bool shader_reflection = false;
+        bool gpu_fences = false;
+        bool wireframe = false;
+        int max_color_attachments = 0;
+        int max_vertex_attributes = 0;
+        int max_texture_units = 0;
+        std::array<bool, static_cast<std::size_t>(RHITextureFormat::Count)> texture_formats {};
+
+        bool supports_format(RHITextureFormat format) const
+        {
+            const auto index = static_cast<std::size_t>(format);
+            return index < texture_formats.size() && texture_formats[index];
+        }
     };
 }
