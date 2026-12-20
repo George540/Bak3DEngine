@@ -24,24 +24,30 @@ THE SOFTWARE.
 
 #include "engine.h"
 
+#include "command_line.h"
 #include "editor.h"
 #include "global_settings.h"
-#include "Asset/asset_manager.h"
 
 #include "Common/logger.h"
 
+#include "Asset/asset_manager.h"
 #include "Asset/file_loader.h"
+
 #include "Input/event_manager.h"
 #include "Input/renderdoc_manager.h"
+
 #include "Renderer/renderer.h"
 #include "Renderer/PostProcessor/post_processor.h"
+
 #include "Scene/scene_manager.h"
 
-void Bak3DEngine::Initialize()
+void Bak3DEngine::Initialize(int argc, char** argv)
 {
-    RenderDocManager::initialize();
+    CommandLine::initialize(argc, argv);
+    
     Logger::initialize();
     FileLoader::initialize();
+    RenderDocManager::initialize();
     GlobalSettings::initialize();
     EventManager::initialize();
     Renderer::initialize();

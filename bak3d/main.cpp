@@ -31,9 +31,9 @@ THE SOFTWARE.
  *
  * All dependencies and libraries used listed on README.md and root CMakeLists.txt
  */
-int main()
+int main(int argc, char** argv)
 {
-    Bak3DEngine::Initialize();
+    Bak3DEngine::Initialize(argc, argv);
 
     Bak3DEngine::Update();
 

@@ -27,19 +27,24 @@ THE SOFTWARE.
 #include <windows.h>
 
 #include "Common/logger.h"
+
+#include "Core/command_line.h"
+
 #include "renderdoc/renderdoc_app.h"
 
 namespace
 {
     RENDERDOC_Version rdc_version = eRENDERDOC_API_Version_1_4_0;
     RENDERDOC_API_1_4_0* rdc_api  = nullptr;
-    constexpr bool IS_RDC_DISABLED = true;
+    bool is_rdc_enabled = false;
     bool pending_capture = false;
 }
 
 void RenderDocManager::initialize()
 {
-    if (IS_RDC_DISABLED)
+    is_rdc_enabled = CommandLine::has_flag("-attachrenderdoc");
+
+    if (!is_rdc_enabled)
     {
         return;
     }
@@ -82,7 +87,7 @@ void RenderDocManager::initialize()
 
 void RenderDocManager::begin_frame()
 {
-    if (pending_capture)
+    if (rdc_api && pending_capture)
     {
         rdc_api->StartFrameCapture(nullptr, nullptr);
         B3D_LOG_INFO("Starting capture frame...");
@@ -102,12 +107,12 @@ void RenderDocManager::end_frame()
 
 void RenderDocManager::shutdown()
 {
-    delete rdc_api;
+    rdc_api = nullptr;
 }
 
 void RenderDocManager::trigger_capture()
 {
-    if (IS_RDC_DISABLED)
+    if (!is_rdc_enabled)
     {
         return;
     }

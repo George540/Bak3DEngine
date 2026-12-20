@@ -24,13 +24,16 @@ THE SOFTWARE.
 
 #pragma once
 
-/*
+/**
  * Static engine class that controls the entire runtime level of the application.
+ * Connects all modules together, initializes them, shuts them down and updates them in its internal application loop.
+ * Also collects command line arguments from the application boot.
+ * Currently, it is the only system used in main.cpp.
  */
 class Bak3DEngine
 {
 public:
-    static void Initialize();
+    static void Initialize(int argc, char** argv);
     static void Update();
     static void Shutdown();
 };
