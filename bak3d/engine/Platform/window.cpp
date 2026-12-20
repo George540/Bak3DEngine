@@ -60,6 +60,7 @@ namespace
             case WindowKey::D: return GLFW_KEY_D;
             case WindowKey::Q: return GLFW_KEY_Q;
             case WindowKey::E: return GLFW_KEY_E;
+            case WindowKey::F12: return GLFW_KEY_F12;
         }
         return GLFW_KEY_UNKNOWN;
     }

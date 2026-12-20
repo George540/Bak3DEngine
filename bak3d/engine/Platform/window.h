@@ -46,7 +46,8 @@ enum class WindowKey
     S,
     D,
     Q,
-    E
+    E,
+    F12
 };
 
 struct WindowDescriptor

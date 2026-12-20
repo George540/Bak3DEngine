@@ -33,7 +33,7 @@ THE SOFTWARE.
 class Bak3DEngine
 {
 public:
-    static void Initialize(int argc, char** argv);
+    static void Initialize();
     static void Update();
     static void Shutdown();
 };

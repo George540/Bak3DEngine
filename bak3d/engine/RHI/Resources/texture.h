@@ -38,7 +38,7 @@ namespace RHI
     public:
         explicit RHITexture(const RHITextureDescriptor& texture_descriptor);
         RHITexture(const RHITexture&) = delete;
-        RHITexture(RHITexture&& other) noexcept;\
+        RHITexture(RHITexture&& other) noexcept;
 
         ~RHITexture();
         

@@ -23,6 +23,9 @@ THE SOFTWARE.
 =========================================================================== */
 
 #include "Core/engine.h"
+#include "Core/command_line.h"
+
+#include "RHI/Sandbox/rhi_sandbox.h"
 
 /*
  * This is the 'main' function. Program execution begins and ends there.
@@ -33,11 +36,21 @@ THE SOFTWARE.
  */
 int main(int argc, char** argv)
 {
-    Bak3DEngine::Initialize(argc, argv);
+    CommandLine::initialize(argc, argv);
 
-    Bak3DEngine::Update();
+    int result = 0;
+    if (CommandLine::has_flag("-rhi"))
+    {
+        result = run_rhi_sandbox();
+    }
+    else
+    {
+        Bak3DEngine::Initialize();
 
-    Bak3DEngine::Shutdown();
+        Bak3DEngine::Update();
 
-    return 0;
+        Bak3DEngine::Shutdown();
+    }
+
+    return result;
 }

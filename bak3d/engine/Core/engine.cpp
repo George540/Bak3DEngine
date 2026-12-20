@@ -58,10 +58,8 @@ namespace
     }
 }
 
-void Bak3DEngine::Initialize(const int argc, char** argv)
+void Bak3DEngine::Initialize()
 {
-    CommandLine::initialize(argc, argv);
-    
     Logger::initialize();
     FileLoader::initialize();
     RenderDocManager::initialize();
