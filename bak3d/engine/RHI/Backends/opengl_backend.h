@@ -29,7 +29,6 @@ THE SOFTWARE.
 
 #include "rhi_backend.h"
 
-struct GLFWwindow;
 
 using namespace RHI;
 
@@ -79,6 +78,7 @@ public:
     std::uint64_t create_swapchain(const RHISwapchainDescriptor& swapchain_descriptor) override;
     void destroy_swapchain(std::uint64_t handle) override;
     void resize_swapchain(std::uint64_t handle, std::uint32_t width, std::uint32_t height) override;
+    void set_swapchain_present_mode(std::uint64_t handle, RHIPresentMode mode) override;
     std::uint32_t acquire_next_image(std::uint64_t handle) override;
     void present(std::uint64_t handle) override;
 
@@ -167,6 +167,6 @@ private:
     std::uint64_t m_bound_graphics_pipeline = 0;
     std::vector<std::uint32_t> m_discard_attachments;
     bool m_previous_framebuffer_srgb = false;
-    GLFWwindow* m_window = nullptr; // Borrowed from the platform layer
+    RHISurfaceDescriptor m_surface; // Borrowed platform window and context callbacks.
 };
 

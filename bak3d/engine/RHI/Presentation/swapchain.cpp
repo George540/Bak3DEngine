@@ -87,6 +87,21 @@ namespace RHI
         }
     }
 
+    void RHISwapchain::set_present_mode(const RHIPresentMode mode)
+    {
+        if (!m_handle || m_has_acquired_image)
+        {
+            throw std::logic_error("Change presentation mode between frames.");
+        }
+        if (m_descriptor.present_mode == mode)
+        {
+            return;
+        }
+
+        RHIBackend::active().set_swapchain_present_mode(m_handle, mode);
+        m_descriptor.present_mode = mode;
+    }
+
     std::uint32_t RHISwapchain::acquire_next_image()
     {
         if (!m_handle)

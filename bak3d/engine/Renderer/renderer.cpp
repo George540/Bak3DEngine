@@ -27,12 +27,12 @@ THE SOFTWARE.
 #include <iostream>
 #include <filesystem>
 
-#include <GLFW/glfw3.h>
 
 #include <glm/gtc/type_ptr.hpp>
 
 #include "RHI/Backends/opengl_backend.h"
 #include "RHI/Platform/glfw_surface.h"
+#include "RHI/Presentation/swapchain.h"
 
 #include "imgui.h"
 
@@ -45,6 +45,7 @@ THE SOFTWARE.
 #include "Common/logger.h"
 
 #include "Input/event_manager.h"
+#include "Platform/window.h"
 
 #include "PostProcessor/post_processor.h"
 
@@ -58,6 +59,9 @@ using namespace std;
 // Renderer
 GLFWwindow* Renderer::r_window = nullptr;
 unique_ptr<RHIBackend> Renderer::r_backend;
+unique_ptr<RHISwapchain> Renderer::r_swapchain;
+optional<RHIPresentMode> Renderer::r_pending_present_mode;
+optional<pair<int, int>> Renderer::r_pending_framebuffer_size;
 unique_ptr<MultisampleFrameBuffer> Renderer::r_msaa_fbo;
 unique_ptr<FrameBuffer> Renderer::r_viewport_fbo;
 unique_ptr<FrameBuffer> Renderer::r_game_view_fbo;
@@ -81,13 +85,21 @@ void Renderer::initialize()
 {
 	r_window = EventManager::get_window();
 	r_backend = make_unique<OpenGLBackend>();
-	if (!r_backend->initialize(make_rhi_glfw_surface(r_window, EventManager::get_window_width(), EventManager::get_window_height())))
+	int framebuffer_width = 0, framebuffer_height = 0;
+	Window::get_framebuffer_size(framebuffer_width, framebuffer_height);
+	if (!r_backend->initialize(make_rhi_glfw_surface(r_window, framebuffer_width, framebuffer_height)))
 	{
 		B3D_LOG_ERROR("Failed to initialize the rendering backend.");
 		exit(-1);
 	}
 
-	glfwSetFramebufferSizeCallback(r_window, on_framebuffer_size_callback);
+	RHI::RHISwapchainDescriptor swapchain_desc;
+	swapchain_desc.width = framebuffer_width;
+	swapchain_desc.height = framebuffer_height;
+	swapchain_desc.present_mode = GlobalSettings::get_global_setting_value<bool>(GlobalSettingOption::Vsync)
+		? RHI::RHIPresentMode::VSync : RHI::RHIPresentMode::Immediate;
+	r_swapchain = make_unique<RHI::RHISwapchain>(swapchain_desc);
+	Window::set_framebuffer_size_callback(on_framebuffer_size_callback);
 
 	initialize_buffers();
 	const RHICapabilities& capabilities = r_backend->get_capabilities();
@@ -112,6 +124,18 @@ void Renderer::initialize()
 
 void Renderer::begin_frame()
 {
+	if (r_pending_framebuffer_size)
+	{
+		const auto [width, height] = *r_pending_framebuffer_size;
+		resize_framebuffers(width, height);
+		r_pending_framebuffer_size.reset();
+	}
+	if (r_pending_present_mode)
+	{
+		r_swapchain->set_present_mode(*r_pending_present_mode);
+		r_pending_present_mode.reset();
+	}
+	r_swapchain->acquire_next_image();
 	r_debug_view_ubo->bind();
 	r_debug_view_ubo->bind_buffer_sub_data(&m_pages_data, PAGES_DATA_SIZE, 0);
 	r_debug_view_ubo->bind_to_binding_point(2);
@@ -197,6 +221,17 @@ void Renderer::end_frame()
 	r_viewport_fbo->unbind();
 }
 
+void Renderer::present()
+{
+	r_swapchain->present();
+}
+
+void Renderer::set_vsync(const bool enabled)
+{
+	// Editor can change this while a frame is acquired.
+	r_pending_present_mode = enabled ? RHIPresentMode::VSync : RHIPresentMode::Immediate;
+}
+
 void Renderer::draw_quad()
 {
 	if (m_screen_quad.is_valid())
@@ -248,6 +283,8 @@ GLuint Renderer::process_asset_captures()
 
 void Renderer::shutdown()
 {
+	Window::set_framebuffer_size_callback(nullptr);
+
 	RenderResources::shutdown();
 	ShadowRenderer::shutdown();
 	LightRenderer::shutdown();
@@ -257,13 +294,17 @@ void Renderer::shutdown()
 	m_screen_quad = nullptr;   
 
 	r_dbo.reset();
-	r_viewport_fbo.reset();
+	r_game_view_fbo.reset();
 	r_msaa_fbo.reset();
 	r_camera_view_ubo.reset();
 	r_debug_view_ubo.reset();
 	r_gbuffer_fbo.reset();
 	r_wboit_fbo.reset();
 	r_preview_fbo.reset();
+	r_viewport_fbo.reset();
+	r_swapchain.reset();
+	r_pending_present_mode.reset();
+	r_pending_framebuffer_size.reset();
 	if (r_backend)
 	{
 		r_backend->shutdown();
@@ -309,13 +350,24 @@ void Renderer::set_pages_data(const PagesData& pages_data)
 	m_pages_data = pages_data;
 }
 
-void Renderer::on_framebuffer_size_callback(GLFWwindow* window, const int new_width, const int new_height)
+void Renderer::on_framebuffer_size_callback(const int new_width, const int new_height)
 {
-	if (new_width == 0 || new_height == 0)
+	if (new_width <= 0 || new_height <= 0)
 	{
 		return;
 	}
+	// GLFW may deliver a resize while a frame is acquired.
+	r_pending_framebuffer_size = pair(new_width, new_height);
+}
+
+void Renderer::resize_framebuffers(const int new_width, const int new_height)
+{
+	if (r_swapchain)
+	{
+		r_swapchain->resize(new_width, new_height);
+	}
 	r_viewport_fbo->resize(new_width, new_height);
+	r_game_view_fbo->resize(new_width, new_height, r_viewport_fbo->get_depth_texture());
 	r_msaa_fbo->resize(new_width, new_height, r_viewport_fbo->get_depth_texture());
 	r_dbo->resize(new_width, new_height, r_viewport_fbo->get_depth_texture());
 	r_gbuffer_fbo->resize(new_width, new_height, r_viewport_fbo->get_depth_texture());
@@ -325,14 +377,18 @@ void Renderer::on_framebuffer_size_callback(GLFWwindow* window, const int new_wi
 
 void Renderer::initialize_buffers()
 {
+	int framebuffer_width = 0;
+	int framebuffer_height = 0;
+	Window::get_framebuffer_size(framebuffer_width, framebuffer_height);
+
 	// ========== FRAME BUFFERS ==========
 
 	// Base Frame Buffer (also creates global depth attachment)
 	r_viewport_fbo = make_unique<FrameBuffer>(
 		0,
 		nullptr,
-		EventManager::get_window_width(),
-		EventManager::get_window_height(),
+		framebuffer_width,
+		framebuffer_height,
 		GL_NONE,
 		true,
 		"Framebuffer_Base");
@@ -341,8 +397,8 @@ void Renderer::initialize_buffers()
 	r_game_view_fbo = make_unique<FrameBuffer>(
 		0,
 		nullptr,
-		EventManager::get_window_width(),
-		EventManager::get_window_height(),
+		framebuffer_width,
+		framebuffer_height,
 		GL_NONE,
 		r_viewport_fbo->get_depth_texture(),
 		"GameView_Output");
@@ -367,29 +423,29 @@ void Renderer::initialize_buffers()
 
 	// Debug View Frame Buffer: translate non-color attachments such as depth and AO into colored attachments)
 	r_dbo = make_unique<FrameBuffer>(
-		EventManager::get_window_width(),
-		EventManager::get_window_height(),
+		framebuffer_width,
+		framebuffer_height,
 		r_viewport_fbo->get_depth_texture(),
 		"DebugView_Output");
 
 	// MSAA Frame Buffer: Anti-Aliasing buffer on the rasterization level (before post-processing)
 	r_msaa_fbo = make_unique<MultisampleFrameBuffer>(
-		EventManager::get_window_width(),
-		EventManager::get_window_height(),
+		framebuffer_width,
+		framebuffer_height,
 		4,
 		"Framebuffer_Base_MSAA");
 
 	// WBOIT Frame Buffer: Used for transparency accumulation and revealage geometry
 	r_wboit_fbo = make_unique<WBOITFrameBuffer>(
-		EventManager::get_window_width(),
-		EventManager::get_window_height(),
+		framebuffer_width,
+		framebuffer_height,
 		r_viewport_fbo->get_depth_texture(),
 		"WBOIT_Transparency"
 		);
 
 	r_gbuffer_fbo = make_unique<GBufferFrameBuffer>(
-		EventManager::get_window_width(),
-		EventManager::get_window_height(),
+		framebuffer_width,
+		framebuffer_height,
 		r_viewport_fbo->get_depth_texture(),
 		"GBuffer");
 

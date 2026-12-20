@@ -35,13 +35,30 @@ THE SOFTWARE.
 
 #include "Input/event_manager.h"
 #include "Input/renderdoc_manager.h"
+#include "Platform/window.h"
+
+#include <string>
 
 #include "Renderer/renderer.h"
 #include "Renderer/PostProcessor/post_processor.h"
 
 #include "Scene/scene_manager.h"
 
-void Bak3DEngine::Initialize(int argc, char** argv)
+namespace
+{
+    bool is_main_framebuffer_valid()
+    {
+        int framebuffer_width = 0, framebuffer_height = 0;
+        Window::get_framebuffer_size(framebuffer_width, framebuffer_height);
+        if (framebuffer_width <= 0 || framebuffer_height <= 0)
+        {
+            return false;
+        }
+        return true;
+    }
+}
+
+void Bak3DEngine::Initialize(const int argc, char** argv)
 {
     CommandLine::initialize(argc, argv);
     
@@ -49,6 +66,7 @@ void Bak3DEngine::Initialize(int argc, char** argv)
     FileLoader::initialize();
     RenderDocManager::initialize();
     GlobalSettings::initialize();
+    Window::initialize();
     EventManager::initialize();
     Renderer::initialize();
     AssetManager::initialize();
@@ -63,31 +81,36 @@ void Bak3DEngine::Update()
 {
     do
     {
+        Window::poll_events();
+
         EventManager::begin_update();
         
-        EventManager::update(); // Update Event Manager - Frame time / input / events processing 
+        EventManager::update();
         SceneManager::update();
+
+        if (!is_main_framebuffer_valid()) continue;
 
         RenderDocManager::begin_frame();
         Renderer::begin_frame();
-        Renderer::draw_frame(); // Update Renderer - Drawing / Passes / Buffer Objects
+        Renderer::draw_frame();
         Renderer::end_frame();
         RenderDocManager::end_frame();
 
-        Bak3DEditor::update(); // Update Editor - Panels / Widgets / ImGui context
+        Bak3DEditor::update();
 
-        EventManager::end_update();
+        Renderer::present();
     } while (EventManager::is_exit_requested() == false);
 }
 
 void Bak3DEngine::Shutdown()
 {
     SceneManager::shutdown();
-    Renderer::shutdown();
     Bak3DEditor::shutdown();
     PostProcessor::shutdown();
+    Renderer::shutdown();
     AssetManager::shutdown();
     EventManager::shutdown();
+    Window::shutdown();
     GlobalSettings::shutdown();
     FileLoader::shutdown();
     Logger::shutdown();

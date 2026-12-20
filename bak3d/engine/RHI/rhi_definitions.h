@@ -573,22 +573,38 @@ namespace RHI
         MetalLayer
     };
 
-    /** Native window/surface data supplied by the platform layer. The RHI does not create windows or process input. */
+    // Optional OpenGL integration supplied by the window adapter.
+    struct RHIGLContextCallbacks
+    {
+        bool (*make_current)(void* window) = nullptr;
+        void* (*get_proc_address)(const char* name) = nullptr;
+        void (*swap_buffers)(void* window) = nullptr;
+        void (*set_swap_interval)(int interval) = nullptr;
+    };
+
+    /**
+     * Borrowed platform data.
+     * For GLFW, native_window is a GLFWwindow*.
+     * On Windows, native_platform_window additionally carries the HWND for APIs such as DXGI.
+     * The platform window must outlive the backend and swapchain.
+     */
     struct RHISurfaceDescriptor
     {
         RHISurfacePlatform platform = RHISurfacePlatform::GLFW;
         void* native_window = nullptr;
+        void* native_platform_window = nullptr;
         void* native_display = nullptr;
         void* native_layer = nullptr;
+        RHIGLContextCallbacks gl_context;
         std::uint32_t width = 0;
         std::uint32_t height = 0;
     };
 
     enum class RHIPresentMode : std::uint8_t
     {
-        VSync,
-        Immediate,
-        Mailbox
+        VSync, // FIFO: Queue frames and avoid screen tearing.
+        Immediate, // Present frame as soon as it's ready. Lower latency, but high risk of tearing.
+        Mailbox // Takes whichever frame is ready to be presented first after the main one is done screening. NOTE: No Mailbox version for OpenGL.
     };
 
     struct RHISwapchainDescriptor

@@ -46,6 +46,7 @@ namespace RHI
         RHISwapchain& operator=(RHISwapchain&& other) noexcept;
 
         void resize(std::uint32_t width, std::uint32_t height);
+        void set_present_mode(RHIPresentMode mode);
         std::uint32_t acquire_next_image();
         void present();
 

@@ -24,15 +24,22 @@ THE SOFTWARE.
 
 #pragma once
 
+#include <optional>
+
 #include "renderer_descriptors.h"
 
 #include "Buffers/data_buffer.h"
 #include "Buffers/frame_buffer.h"
 
 #include "Core/global_settings.h"
+
 #include "RHI/Backends/rhi_backend.h"
 
 struct GLFWwindow;
+namespace RHI
+{
+	class RHISwapchain;
+}
 
 /**
  * Complete Render frame data structure. Kind of like a scene structure.
@@ -51,6 +58,9 @@ class Renderer
 private:
 	static GLFWwindow* r_window;
 	static std::unique_ptr<RHIBackend> r_backend;
+	static std::unique_ptr<RHISwapchain> r_swapchain;
+	static std::optional<RHIPresentMode> r_pending_present_mode;
+	static std::optional<std::pair<int, int>> r_pending_framebuffer_size;
 
 	static std::unique_ptr<MultisampleFrameBuffer> r_msaa_fbo;
 	static std::unique_ptr<FrameBuffer> r_viewport_fbo;
@@ -73,6 +83,9 @@ public:
 	static void begin_frame();
 	static void draw_frame();
 	static void end_frame();
+
+	static void present();
+	static void set_vsync(bool enabled);
 
 	static void draw_quad();
 
@@ -97,7 +110,8 @@ public:
 	static PagesData get_pages_data();
 	static void set_pages_data(const PagesData& pages_data);
 
-	static void on_framebuffer_size_callback(GLFWwindow* window, int new_width, int new_height);
+	static void on_framebuffer_size_callback(int new_width, int new_height);
 private:
 	static void initialize_buffers();
+	static void resize_framebuffers(int width, int height);
 };

@@ -25,7 +25,6 @@ THE SOFTWARE.
 #include "opengl_backend.h"
 
 #include <glad.h>
-#include <GLFW/glfw3.h>
 
 #include <cstdint>
 #include <algorithm>
@@ -364,20 +363,20 @@ namespace
 
 bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
 {
-    if (surface.platform != RHISurfacePlatform::GLFW || !surface.native_window)
+    if (!surface.native_window || !surface.gl_context.make_current || !surface.gl_context.get_proc_address
+        || !surface.gl_context.swap_buffers || !surface.gl_context.set_swap_interval)
     {
-        B3D_LOG_ERROR("OpenGL backend requires a GLFW surface with a valid native window.");
+        B3D_LOG_ERROR("OpenGL backend requires a window and OpenGL context callbacks.");
         return false;
     }
 
-    auto* window = static_cast<GLFWwindow*>(surface.native_window);
-    glfwMakeContextCurrent(window);
-    if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress)))
+    if (!surface.gl_context.make_current(surface.native_window)
+        || !gladLoadGLLoader(surface.gl_context.get_proc_address))
     {
         B3D_LOG_ERROR("Failed to initialize GLAD.");
         return false;
     }
-    m_window = window;
+    m_surface = surface;
 
     initialize_debug_output();
     glGetError(); // Clear any context-setup error before normal rendering.
@@ -391,7 +390,7 @@ bool OpenGLBackend::initialize(const RHISurfaceDescriptor& surface)
     if (m_capabilities.api_major < 4 || (m_capabilities.api_major == 4 && m_capabilities.api_minor < 3))
     {
         B3D_LOG_ERROR("The OpenGL RHI requires OpenGL 4.3 or newer.");
-        m_window = nullptr;
+        m_surface = {};
         return false;
     }
     RHIBackend::set_active(this);
@@ -443,7 +442,7 @@ void OpenGLBackend::shutdown()
     m_vertex_arrays.clear();
     m_bound_graphics_pipeline = 0;
     RHIBackend::set_active(nullptr);
-    m_window = nullptr;
+    m_surface = {};
     m_swapchains.clear();
     m_capabilities = {};
 }
@@ -1130,7 +1129,7 @@ void OpenGLBackend::bind_render_target_layer(const std::uint64_t handle, const s
 
 std::uint64_t OpenGLBackend::create_swapchain(const RHISwapchainDescriptor& swapchain_descriptor)
 {
-    if (!m_window)
+    if (!m_surface.native_window)
     {
         throw std::logic_error("Initialize the OpenGL backend with a platform surface before creating a swapchain.");
     }
@@ -1138,9 +1137,16 @@ std::uint64_t OpenGLBackend::create_swapchain(const RHISwapchainDescriptor& swap
     {
         throw std::invalid_argument("Swapchain dimensions and image count must be non-zero.");
     }
+    if (swapchain_descriptor.present_mode == RHIPresentMode::Mailbox)
+    {
+        throw std::invalid_argument("OpenGL does not expose a mailbox presentation mode.");
+    }
+    if (!m_surface.gl_context.make_current(m_surface.native_window))
+    {
+        throw std::runtime_error("Unable to activate the OpenGL context.");
+    }
 
-    glfwMakeContextCurrent(m_window);
-    glfwSwapInterval(swapchain_descriptor.present_mode == RHIPresentMode::VSync ? 1 : 0);
+    m_surface.gl_context.set_swap_interval(swapchain_descriptor.present_mode == RHIPresentMode::VSync ? 1 : 0);
 
     const std::uint64_t handle = m_next_swapchain_handle++;
     m_swapchains.emplace(handle, SwapchainData{ .descriptor = swapchain_descriptor, .image_acquired = false });
@@ -1174,6 +1180,26 @@ void OpenGLBackend::resize_swapchain(const std::uint64_t handle, const std::uint
     found_swapchain->second.descriptor.height = height;
 }
 
+void OpenGLBackend::set_swapchain_present_mode(const std::uint64_t handle, const RHIPresentMode mode)
+{
+    const auto it = m_swapchains.find(handle);
+    if (it == m_swapchains.end() || it->second.image_acquired)
+    {
+        throw std::logic_error("Change presentation mode on a valid swapchain between frames.");
+    }
+    if (mode == RHIPresentMode::Mailbox)
+    {
+        throw std::invalid_argument("OpenGL does not expose a mailbox presentation mode.");
+    }
+    if (!m_surface.gl_context.make_current(m_surface.native_window))
+    {
+        throw std::runtime_error("Unable to activate the OpenGL context.");
+    }
+
+    m_surface.gl_context.set_swap_interval(mode == RHIPresentMode::VSync ? 1 : 0);
+    it->second.descriptor.present_mode = mode;
+}
+
 std::uint32_t OpenGLBackend::acquire_next_image(const std::uint64_t handle)
 {
     const auto found_swapchain = m_swapchains.find(handle);
@@ -1204,12 +1230,16 @@ void OpenGLBackend::present(const std::uint64_t handle)
     {
         throw std::logic_error("Acquire a swapchain image before presenting.");
     }
-    if (!m_window)
+    if (!m_surface.native_window)
     {
         throw std::logic_error("The platform window for this swapchain is no longer available.");
     }
 
-    glfwSwapBuffers(m_window);
+    if (!m_surface.gl_context.make_current(m_surface.native_window))
+    {
+        throw std::runtime_error("Unable to activate the OpenGL context for presentation.");
+    }
+    m_surface.gl_context.swap_buffers(m_surface.native_window);
     found_swapchain->second.image_acquired = false;
 }
 

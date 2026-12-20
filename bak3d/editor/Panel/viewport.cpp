@@ -613,7 +613,7 @@ void Viewport::draw_gpu_tools_popup()
             begin_tool_row("VSync", "Toggle VSync. If enabled, GLFW frame rate synchronizes with display's refresh rate");
             if (ImGui::Checkbox("##VSync", &vsync))
             {
-                EventManager::toggle_vsync(vsync);
+                Renderer::set_vsync(vsync);
                 GlobalSettings::set_global_setting<bool>(GlobalSettingOption::Vsync, vsync);
             }
             

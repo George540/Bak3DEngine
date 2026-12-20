@@ -24,7 +24,7 @@ THE SOFTWARE.
 
 #pragma once
 
-#include "glfw/src/internal.h"
+#include <glad/glad.h>
 
 #include "renderer_resource.h"
 

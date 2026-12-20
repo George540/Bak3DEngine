@@ -91,6 +91,7 @@ public:
     virtual std::uint64_t create_swapchain(const RHISwapchainDescriptor& desc) = 0;
     virtual void destroy_swapchain(std::uint64_t handle) = 0;
     virtual void resize_swapchain(std::uint64_t handle, std::uint32_t width, std::uint32_t height) = 0;
+    virtual void set_swapchain_present_mode(std::uint64_t handle, RHIPresentMode mode) = 0;
     virtual std::uint32_t acquire_next_image(std::uint64_t handle) = 0;
     virtual void present(std::uint64_t handle) = 0;
 

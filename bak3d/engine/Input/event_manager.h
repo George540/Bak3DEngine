@@ -31,18 +31,9 @@ struct GLFWwindow;
 struct GLFWmonitor;
 struct GLFWvidmode;
 
-/*
- * @todo TO BE DEPRECATED AND REMADE:
- * Static class for managing user input bindings and window properties
- */
+// Input and frame timing. Window ownership lives in the platform layer.
 class EventManager
 {
-	// Window
-	static GLFWwindow* m_window;
-	static GLFWmonitor* m_monitor;
-	static const GLFWvidmode* m_vid_mode;
-	static int m_window_width;
-	static int m_window_height;
 	static int m_viewport_width;
 	static int m_viewport_height;
 
@@ -65,6 +56,7 @@ class EventManager
 	static bool is_camera_looking_enabled;
 	static bool is_scrolling_enabled;
 	static float mouse_sensitivity;
+	static void on_scroll(double xoffset, double yoffset);
 
 public:
 	static void initialize();
@@ -72,7 +64,6 @@ public:
 
 	static void begin_update();
 	static void update();
-	static void end_update();
 
 	static float get_frame_time();
 	static float get_frame_time_max();
@@ -83,15 +74,15 @@ public:
 	static GLFWwindow* get_window();
 	static GLFWmonitor* get_monitor();
 	const static GLFWvidmode* get_vid_mode();
-	static int get_window_width() { return m_window_width; }
-	static int get_window_height() { return m_window_height; }
-	static float get_window_aspect_ratio() { return static_cast<float>(m_window_width) / static_cast<float>(m_window_height); }
+	static int get_window_width();
+	static int get_window_height();
+	static float get_window_aspect_ratio();
 
 	static int get_viewport_width() { return m_viewport_width; }
 	static void set_viewport_width(const int viewport_width) { m_viewport_width = viewport_width; }
 	static int get_viewport_height() { return m_viewport_height; }
 	static void set_viewport_height(const int viewport_height) { m_viewport_height = viewport_height; }
-	static float get_viewport_aspect_ratio() { return static_cast<float>(m_viewport_width) / static_cast<float>(m_viewport_height); }
+	static float get_viewport_aspect_ratio() { return m_viewport_height > 0 ? static_cast<float>(m_viewport_width) / static_cast<float>(m_viewport_height) : 0.0f; }
 
 	static double get_mouse_motion_x();
 	static double get_mouse_motion_y();
@@ -99,15 +90,11 @@ public:
 	static bool is_camera_looking();
 	static void set_camera_looking(bool enabled);
 
-	static void set_windows_application_icon();
-
 	static void enable_mouse_cursor();
 	static void disable_mouse_cursor();
-	static void toggle_vsync(bool vsync_enabled);
 	static float get_random_float(float min, float max);
 	static float get_mouse_sensitivity() { return mouse_sensitivity; }
 
-	static void on_scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
 	static void set_scrolling_enabled(bool enabled);
 
 	static bool is_key_down(int key);
