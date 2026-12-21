@@ -614,7 +614,7 @@ namespace RHI
         std::uint32_t height = 0;
         std::uint32_t image_count = 3; // Desired back-buffer count (if not chosen internally by API). Triple-buffered by default.
         RHITextureFormat color_format = RHITextureFormat::RGBA8;
-        RHIPresentMode present_mode = RHIPresentMode::VSync;
+        RHIPresentMode present_mode = RHIPresentMode::Immediate;
     };
 
     struct RHICapabilities

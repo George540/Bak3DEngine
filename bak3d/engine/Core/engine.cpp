@@ -46,6 +46,9 @@ THE SOFTWARE.
 
 namespace
 {
+    bool is_viewport_fullscreen = false;
+    bool was_viewport_fullscreen_button_down = false;
+
     bool is_main_framebuffer_valid()
     {
         int framebuffer_width = 0, framebuffer_height = 0;
@@ -55,6 +58,34 @@ namespace
             return false;
         }
         return true;
+    }
+
+    void update_fullscreen_viewport()
+    {
+        const bool viewport_fullscreen_button_down = Window::is_key_down(WindowKey::F11);
+        if (viewport_fullscreen_button_down && !was_viewport_fullscreen_button_down)
+        {
+            is_viewport_fullscreen = !is_viewport_fullscreen;
+            EventManager::set_camera_looking(false);
+        }
+        was_viewport_fullscreen_button_down = viewport_fullscreen_button_down;
+
+        if (!is_viewport_fullscreen)
+        {
+            return;
+        }
+
+        int width = 0, height = 0;
+        Window::get_framebuffer_size(width, height);
+        if (width <= 0 || height <= 0)
+        {
+            return;
+        }
+
+        EventManager::set_viewport_width(width);
+        EventManager::set_viewport_height(height);
+        EventManager::set_scrolling_enabled(true);
+        EventManager::set_camera_looking(Window::is_left_mouse_down());
     }
 }
 
@@ -84,17 +115,30 @@ void Bak3DEngine::Update()
         EventManager::begin_update();
         
         EventManager::update();
+        update_fullscreen_viewport();
         SceneManager::update();
 
-        if (!is_main_framebuffer_valid()) continue;
+        if (!is_main_framebuffer_valid())
+        {
+            continue;
+        }
 
         RenderDocManager::begin_frame();
+
         Renderer::begin_frame();
         Renderer::draw_frame();
         Renderer::end_frame();
+        if (is_viewport_fullscreen)
+        {
+            Renderer::blit_to_screen();
+        }
+
         RenderDocManager::end_frame();
 
-        Bak3DEditor::update();
+        if (!is_viewport_fullscreen)
+        {
+            Bak3DEditor::update();
+        }
 
         Renderer::present();
     } while (EventManager::is_exit_requested() == false);

@@ -60,6 +60,7 @@ namespace
             case WindowKey::D: return GLFW_KEY_D;
             case WindowKey::Q: return GLFW_KEY_Q;
             case WindowKey::E: return GLFW_KEY_E;
+            case WindowKey::F11: return GLFW_KEY_F11;
             case WindowKey::F12: return GLFW_KEY_F12;
         }
         return GLFW_KEY_UNKNOWN;
@@ -213,6 +214,11 @@ void Window::set_scroll_callback(const ScrollCallback callback)
 void Window::set_framebuffer_size_callback(const FramebufferSizeCallback callback)
 {
     framebuffer_size_callback = callback;
+}
+
+bool Window::is_left_mouse_down()
+{
+    return window && glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
 }
 
 bool Window::is_key_down(const WindowKey key)

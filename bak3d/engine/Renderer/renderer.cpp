@@ -372,6 +372,19 @@ void Renderer::on_framebuffer_size_callback(const int new_width, const int new_h
 	r_pending_framebuffer_size = pair(new_width, new_height);
 }
 
+void Renderer::blit_to_screen()
+{
+	const bool lit = GlobalSettings::get_global_setting_value<int>(GlobalSettingOption::ViewMode) == static_cast<int>(DebugViewMode::Lit);
+	const FrameBuffer* source = lit ? r_viewport_fbo.get() : r_dbo.get();
+	const int width = static_cast<int>(source->get_width());
+	const int height = static_cast<int>(source->get_height());
+
+	glBlitNamedFramebuffer(source->get_id(), 0,
+		0, 0, width, height,
+		0, 0, width, height,
+		GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
 void Renderer::resize_framebuffers(const int new_width, const int new_height)
 {
 	r_viewport_fbo->resize(new_width, new_height);

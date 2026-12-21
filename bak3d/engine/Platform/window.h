@@ -47,6 +47,7 @@ enum class WindowKey
     D,
     Q,
     E,
+    F11,
     F12
 };
 
@@ -79,6 +80,7 @@ public:
     static void set_scroll_callback(ScrollCallback callback);
     static void set_framebuffer_size_callback(FramebufferSizeCallback callback);
 
+    static bool is_left_mouse_down();
     static bool is_key_down(WindowKey key);
     static bool is_glfw_key_down(int key);
     static void get_cursor_position(double& x, double& y);

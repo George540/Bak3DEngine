@@ -111,6 +111,8 @@ public:
 	static void set_pages_data(const PagesData& pages_data);
 
 	static void on_framebuffer_size_callback(int new_width, int new_height);
+	static void blit_to_screen();
+
 private:
 	static void initialize_buffers();
 	static void resize_framebuffers(int width, int height);
