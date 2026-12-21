@@ -187,39 +187,8 @@ void Viewport::draw_viewport()
                                             ? Renderer::get_debug_view_buffer()
                                             : Renderer::get_main_frame_buffer();
 
-    // Aspect ratio / UV cropping
-    const float fb_aspect = frame_buffer_main->get_aspect_ratio();
-    const float view_aspect = viewport_panel_size.x / viewport_panel_size.y;
-
-    // Start with Y flipped: top = 1.0, bottom = 0.0
-    ImVec2 uv0(0.0f, 1.0f);
-    ImVec2 uv1(1.0f, 0.0f);
-
-    if (view_aspect > fb_aspect)
-    {
-        // Viewport is wider than the image. Crop top and bottom.
-        const float scale = fb_aspect / view_aspect;
-        const float delta = (1.0f - scale) * 0.5f;
-        uv0.y = 1.0f - delta;
-        uv1.y = delta;
-    }
-    else
-    {
-        // Viewport is taller than the image. Crop left and right.
-        const float scale = view_aspect / fb_aspect;
-        const float delta = (1.0f - scale) * 0.5f;
-        uv0.x = delta;
-        uv1.x = 1.0f - delta;
-    }
-
-    // Display framebuffer
     void* viewport_texture = reinterpret_cast<void*>(static_cast<intptr_t>(frame_buffer_main->get_color_texture()));
-    ImGui::Image(
-        viewport_texture,
-        viewport_panel_size,
-        uv0,
-        uv1
-    );
+    ImGui::Image(viewport_texture, viewport_panel_size, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
 
     viewport_image_min = ImGui::GetItemRectMin();
     viewport_image_max = ImGui::GetItemRectMax();

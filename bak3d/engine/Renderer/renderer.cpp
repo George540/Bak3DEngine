@@ -124,12 +124,24 @@ void Renderer::initialize()
 
 void Renderer::begin_frame()
 {
+	// The swapchain follows the window
 	if (r_pending_framebuffer_size)
 	{
 		const auto [width, height] = *r_pending_framebuffer_size;
-		resize_framebuffers(width, height);
+		r_swapchain->resize(width, height);
 		r_pending_framebuffer_size.reset();
 	}
+
+	// Offscreen targets follow the Viewport panel
+	const int panel_width = EventManager::get_viewport_width();
+	const int panel_height = EventManager::get_viewport_height();
+	if (panel_width > 0 && panel_height > 0
+		&& (panel_width != static_cast<int>(r_viewport_fbo->get_width())
+			|| panel_height != static_cast<int>(r_viewport_fbo->get_height())))
+	{
+		resize_framebuffers(panel_width, panel_height);
+	}
+
 	if (r_pending_present_mode)
 	{
 		r_swapchain->set_present_mode(*r_pending_present_mode);
@@ -362,10 +374,6 @@ void Renderer::on_framebuffer_size_callback(const int new_width, const int new_h
 
 void Renderer::resize_framebuffers(const int new_width, const int new_height)
 {
-	if (r_swapchain)
-	{
-		r_swapchain->resize(new_width, new_height);
-	}
 	r_viewport_fbo->resize(new_width, new_height);
 	r_game_view_fbo->resize(new_width, new_height, r_viewport_fbo->get_depth_texture());
 	r_msaa_fbo->resize(new_width, new_height, r_viewport_fbo->get_depth_texture());
