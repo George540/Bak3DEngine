@@ -67,7 +67,7 @@ namespace
     }
 }
 
-bool Window::initialize(const WindowDescriptor& descriptor)
+bool Window::initialize(const WindowDescriptor& window_descriptor)
 {
     if (window || glfw_initialized)
     {
@@ -81,11 +81,11 @@ bool Window::initialize(const WindowDescriptor& descriptor)
     }
 
     glfw_initialized = true;
-    graphics_api = descriptor.graphics_api;
+    graphics_api = window_descriptor.graphics_api;
 
     glfwDefaultWindowHints();
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-    glfwWindowHint(GLFW_MAXIMIZED, descriptor.maximized ? GLFW_TRUE : GLFW_FALSE);
+    glfwWindowHint(GLFW_MAXIMIZED, window_descriptor.maximized ? GLFW_TRUE : GLFW_FALSE);
 
     if (graphics_api == WindowGraphicsAPI::OpenGL)
     {
@@ -108,8 +108,8 @@ bool Window::initialize(const WindowDescriptor& descriptor)
 
     monitor = glfwGetPrimaryMonitor();
     video_mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
-    const int width = descriptor.width > 0 ? descriptor.width : (video_mode ? video_mode->width : 1920);
-    const int height = descriptor.height > 0 ? descriptor.height : (video_mode ? video_mode->height : 1080);
+    const int width = window_descriptor.width > 0 ? window_descriptor.width : (video_mode ? video_mode->width : 1920);
+    const int height = window_descriptor.height > 0 ? window_descriptor.height : (video_mode ? video_mode->height : 1080);
 
     if (video_mode)
     {
@@ -119,7 +119,7 @@ bool Window::initialize(const WindowDescriptor& descriptor)
         glfwWindowHint(GLFW_REFRESH_RATE, video_mode->refreshRate);
     }
 
-    window = glfwCreateWindow(width, height, descriptor.title, nullptr, nullptr);
+    window = glfwCreateWindow(width, height, window_descriptor.title, nullptr, nullptr);
     if (!window && graphics_api == WindowGraphicsAPI::OpenGL)
     {
         B3D_LOG_WARNING("Modern OpenGL context failed. Trying the legacy context.");
@@ -127,7 +127,7 @@ bool Window::initialize(const WindowDescriptor& descriptor)
         glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_ANY_PROFILE);
         glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_FALSE);
-        window = glfwCreateWindow(width, height, descriptor.title, nullptr, nullptr);
+        window = glfwCreateWindow(width, height, window_descriptor.title, nullptr, nullptr);
     }
 
     if (!window)

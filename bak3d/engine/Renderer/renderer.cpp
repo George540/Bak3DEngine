@@ -50,6 +50,8 @@ THE SOFTWARE.
 #include "PostProcessor/post_processor.h"
 
 #include "Resources/mesh_data.h"
+#include "RHI/Commands/command_list.h"
+#include "RHI/Integrations/imgui_renderer.h"
 
 #include "Scene/scene.h"
 #include "Scene/scene_manager.h"
@@ -79,6 +81,9 @@ namespace
 	PagesData m_pages_data = PagesData();
 
 	MeshRef m_screen_quad;
+
+	unique_ptr<RHIImGuiRenderer> m_imgui;
+	RHICommandList m_commands;
 }
 
 void Renderer::initialize()
@@ -360,6 +365,47 @@ PagesData Renderer::get_pages_data()
 void Renderer::set_pages_data(const PagesData& pages_data)
 {
 	m_pages_data = pages_data;
+}
+
+bool Renderer::initialize_editor()
+{
+	m_imgui = RHIImGuiRenderer::create(r_backend->get_type());
+	if (!m_imgui || !m_imgui->initialize())
+	{
+		B3D_LOG_ERROR("Failed to initialize the RHI ImGui renderer.");
+		m_imgui.reset();
+		return false;
+	}
+	return true;
+}
+
+void Renderer::shutdown_editor()
+{
+	m_imgui.reset();
+}
+
+void Renderer::editor_new_frame()
+{
+	m_imgui->new_frame();
+}
+
+void Renderer::render_editor(ImDrawData* draw_data)
+{
+	DebugScopeGroup scope("ImGui Pass");
+
+	RHIRenderPassDescriptor pass;
+	pass.debug_name = "ImGui";
+	pass.swapchain = r_swapchain->get_handle();
+	pass.width = r_swapchain->get_width();
+	pass.height = r_swapchain->get_height();
+	pass.clear_flags = RHIClearFlags::Color;
+	pass.srgb_write = false;
+
+	m_commands.begin();
+	m_commands.begin_render_pass(pass);
+	m_imgui->render_draw_data(m_commands, draw_data);
+	m_commands.end_render_pass();
+	m_commands.end();
 }
 
 void Renderer::on_framebuffer_size_callback(const int new_width, const int new_height)

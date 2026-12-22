@@ -24,8 +24,9 @@ THE SOFTWARE.
 
 #include "editor.h"
 
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
 #include <imgui_impl_glfw.h>
-#include <imgui_impl_opengl3.h>
 #include <imgui_internal.h>
 #include <implot.h>
 #include <iostream>
@@ -91,8 +92,10 @@ void Bak3DEditor::initialize()
 
     // Setup Platform/Renderer backends
     ImGui_ImplGlfw_InitForOpenGL(Renderer::get_window(), true);
-    const auto glsl_version = "#version 460";
-    ImGui_ImplOpenGL3_Init(glsl_version);
+    if (!Renderer::initialize_editor())
+    {
+        exit(-1);
+    }
 
     m_panels["Viewport"] = make_shared<Viewport>();
     m_panels["Environment"] = make_shared<Environment>();
@@ -119,8 +122,7 @@ void Bak3DEditor::update()
 
 void Bak3DEditor::shutdown()
 {
-    // Cleanup
-    ImGui_ImplOpenGL3_Shutdown();
+    Renderer::shutdown_editor();
     ImGui_ImplGlfw_Shutdown();
     ImPlot::DestroyContext();
     ImGui::DestroyContext();
@@ -148,7 +150,7 @@ shared_ptr<EditorPanel> Bak3DEditor::get_panel(const string& name)
 void Bak3DEditor::begin_frame()
 {
     // Start the Dear ImGui frame
-    ImGui_ImplOpenGL3_NewFrame();
+    Renderer::editor_new_frame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
@@ -157,7 +159,8 @@ void Bak3DEditor::end_frame()
 {
     // Render ImGui window result
     ImGui::Render();
-    ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    Renderer::render_editor(ImGui::GetDrawData());
+
     // Update child windows
     if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
     {

@@ -1837,7 +1837,14 @@ void OpenGLBackend::begin_render_pass(const RHIRenderPassDescriptor& render_pass
 
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     m_previous_framebuffer_srgb = glIsEnabled(GL_FRAMEBUFFER_SRGB) == GL_TRUE;
-    glEnable(GL_FRAMEBUFFER_SRGB);
+    if (render_pass_descriptor.srgb_write)
+    {
+        glEnable(GL_FRAMEBUFFER_SRGB);
+    }
+    else
+    {
+        glDisable(GL_FRAMEBUFFER_SRGB);
+    }
 
     if (render_pass_descriptor.width && render_pass_descriptor.height)
     {
@@ -1938,7 +1945,16 @@ void OpenGLBackend::end_render_pass()
         glInvalidateFramebuffer(GL_FRAMEBUFFER, static_cast<GLsizei>(m_discard_attachments.size()), m_discard_attachments.data());
         m_discard_attachments.clear();
     }
-    if (!m_previous_framebuffer_srgb) glDisable(GL_FRAMEBUFFER_SRGB);
+
+    if (m_previous_framebuffer_srgb)
+    {
+        glEnable(GL_FRAMEBUFFER_SRGB);
+    }
+    else
+    {
+        glDisable(GL_FRAMEBUFFER_SRGB);
+    }
+
     glDisable(GL_SCISSOR_TEST);
 }
 

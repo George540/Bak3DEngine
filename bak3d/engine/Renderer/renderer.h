@@ -50,32 +50,13 @@ struct RenderFrame
 	std::vector<RenderLight> lights;
 };
 
+struct ImDrawData;
+
 /**
  * Static class for managing everything rendering related, whether triggered by code or by the user.
  */
 class Renderer
 {
-private:
-	static GLFWwindow* r_window;
-	static std::unique_ptr<RHIBackend> r_backend;
-	static std::unique_ptr<RHISwapchain> r_swapchain;
-	static std::optional<RHIPresentMode> r_pending_present_mode;
-	static std::optional<std::pair<int, int>> r_pending_framebuffer_size;
-
-	static std::unique_ptr<MultisampleFrameBuffer> r_msaa_fbo;
-	static std::unique_ptr<FrameBuffer> r_viewport_fbo;
-	static std::unique_ptr<FrameBuffer> r_game_view_fbo;
-	static std::unique_ptr<FrameBuffer> r_dbo;
-	static std::unique_ptr<GBufferFrameBuffer> r_gbuffer_fbo;
-	static std::unique_ptr<WBOITFrameBuffer> r_wboit_fbo;
-
-	static std::unique_ptr<UniformBuffer> r_camera_view_ubo;
-	static std::unique_ptr<UniformBuffer> r_debug_view_ubo;
-
-	static std::unique_ptr<FrameBuffer> r_preview_fbo;
-
-	static RenderFrame r_frame;
-
 public:
 	static void initialize();
 	static void shutdown();
@@ -110,10 +91,36 @@ public:
 	static PagesData get_pages_data();
 	static void set_pages_data(const PagesData& pages_data);
 
+	// ImGui Editor
+	static bool initialize_editor();
+	static void shutdown_editor();
+	static void editor_new_frame();
+	static void render_editor(ImDrawData* draw_data);
+
 	static void on_framebuffer_size_callback(int new_width, int new_height);
 	static void blit_to_screen();
 
 private:
 	static void initialize_buffers();
 	static void resize_framebuffers(int width, int height);
+
+	static GLFWwindow* r_window;
+	static std::unique_ptr<RHIBackend> r_backend;
+	static std::unique_ptr<RHISwapchain> r_swapchain;
+	static std::optional<RHIPresentMode> r_pending_present_mode;
+	static std::optional<std::pair<int, int>> r_pending_framebuffer_size;
+
+	static std::unique_ptr<MultisampleFrameBuffer> r_msaa_fbo;
+	static std::unique_ptr<FrameBuffer> r_viewport_fbo;
+	static std::unique_ptr<FrameBuffer> r_game_view_fbo;
+	static std::unique_ptr<FrameBuffer> r_dbo;
+	static std::unique_ptr<GBufferFrameBuffer> r_gbuffer_fbo;
+	static std::unique_ptr<WBOITFrameBuffer> r_wboit_fbo;
+
+	static std::unique_ptr<UniformBuffer> r_camera_view_ubo;
+	static std::unique_ptr<UniformBuffer> r_debug_view_ubo;
+
+	static std::unique_ptr<FrameBuffer> r_preview_fbo;
+
+	static RenderFrame r_frame;
 };

@@ -70,7 +70,7 @@ public:
     using ScrollCallback = void (*)(double x, double y);
     using FramebufferSizeCallback = void (*)(int width, int height);
 
-    static bool initialize(const WindowDescriptor& descriptor = {});
+    static bool initialize(const WindowDescriptor& window_descriptor = {});
     static void shutdown();
     static bool should_close();
 

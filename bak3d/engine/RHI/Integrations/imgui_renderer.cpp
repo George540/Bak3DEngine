@@ -90,7 +90,10 @@ namespace RHI
         private:
             void require_initialized() const
             {
-                if (!m_initialized) throw std::logic_error("Initialize the ImGui renderer before use.");
+                if (!m_initialized)
+                {
+                    throw std::logic_error("Initialize the ImGui renderer before use.");
+                }
             }
 
             bool m_initialized = false;
