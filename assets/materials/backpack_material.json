@@ -5,6 +5,7 @@
     "material.use_diffuse_texture": { "type": "bool", "classification": "bool", "is_hidden": false, "value": true },
     "material.use_specular_texture": { "type": "bool", "classification": "bool", "is_hidden": false, "value": true },
     "material.use_normal_texture": { "type": "bool", "classification": "bool", "is_hidden": false, "value": true },
+    "material.use_alpha_test": { "type": "bool", "classification": "bool", "is_hidden": false, "value": false },
     "material.use_gamma_correction": { "type": "bool", "classification": "bool", "is_hidden": false, "value": false },
 	"material.diffuse_texture": { "type": "sampler2D", "classification": "texture", "is_hidden": false, "value": "backpack_diffuse.jpg" },
     "material.specular_texture": { "type": "sampler2D", "classification": "texture", "is_hidden": false, "value": "backpack_specular.jpg" },

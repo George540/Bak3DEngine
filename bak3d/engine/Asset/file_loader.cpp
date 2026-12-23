@@ -299,6 +299,7 @@ string FileLoader::enum_to_string(const FileType type)
 	{
 		case FileType::png: return ".png";
 		case FileType::jpg: return ".jpg";
+		case FileType::tga: return ".tga";
 		case FileType::vs: return ".vert";
 		case FileType::vert: return ".vert";
 		case FileType::geom: return ".geom";

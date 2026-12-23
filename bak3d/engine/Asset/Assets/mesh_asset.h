@@ -43,9 +43,12 @@ public:
     const std::string& get_key() const { return m_key; }
     const std::vector<Vertex>& get_vertices() const { return m_vertices; }
     const std::vector<uint32_t>& get_indices() const { return m_indices; }
+    const std::string& get_material_name() const { return m_material_name; }
+    void set_material_name(std::string name) { m_material_name = std::move(name); }
 
 private:
     std::string m_key; // ex: "suzanne_mesh_0" or "Cube". Don't confuse it with Bak3DObject::get_object_name(), where it gives the display aiMesh name.
     std::vector<Vertex> m_vertices;
     std::vector<uint32_t> m_indices;
+    std::string m_material_name; // "<model>_<mtl material>", empty for primitives
 };

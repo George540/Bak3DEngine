@@ -113,6 +113,17 @@ Scene::~Scene()
 
 }
 
+namespace
+{
+    // A material authored for this .mtl entry wins
+    // Otherwise keep the model's default.
+    MaterialRef resolve_material(const MeshAssetRef& mesh_asset, const MaterialRef& fallback)
+    {
+        const string& name = mesh_asset->get_material_name();
+        return RenderResources::Materials.contains(name) ? RenderResources::get_material(name) : fallback;
+    }
+}
+
 ModelNodeObject* Scene::instantiate_model(const ModelAssetRef& model, SceneObject* parent, glm::vec3 position)
 {
     if (!model || !model->get_root_node())
@@ -133,7 +144,7 @@ ModelNodeObject* Scene::instantiate_model(const ModelAssetRef& model, SceneObjec
     for (const MeshAssetRef& mesh_asset : root_node->meshes)
     {
         const Mesh* mesh_object = instantiate<Mesh>(model_root, RenderResources::get_mesh(mesh_asset->get_key()), mesh_asset->get_object_name());
-        mesh_object->set_material(material);
+        mesh_object->set_material(resolve_material(mesh_asset, material));
     }
     for (auto& child_node : root_node->children)
     {
@@ -156,7 +167,7 @@ void Scene::instantiate_model_mesh(const MaterialRef& material, SceneObject* mod
         for (const MeshAssetRef& mesh_asset : model_node->meshes)
         {
             Mesh* mesh_object = instantiate<Mesh>(model_root, RenderResources::get_mesh(mesh_asset->get_key()), mesh_asset->get_object_name());
-            mesh_object->set_material(material);
+            mesh_object->set_material(resolve_material(mesh_asset, material));
             mesh_object->transform.set_local_position(translation);
             mesh_object->transform.set_local_euler_rotation(glm::degrees(glm::eulerAngles(rotation)));
             mesh_object->transform.set_local_scale(scale);

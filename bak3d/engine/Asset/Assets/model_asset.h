@@ -25,6 +25,7 @@ THE SOFTWARE.
 #pragma once
 
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -62,6 +63,13 @@ public:
 
 private:
     void load_model(const std::string& path);
+    void load_import_settings(const std::string& path);
+    void import_materials(const aiScene* scene) const;
+
+    // Optional "<model>.import.json" next to the model; defaults leave existing models untouched.
+    float m_import_scale = 1.0f;
+    bool m_restore_uv_v = false;
+    std::set<std::string> m_skip_normals;
     std::unique_ptr<ModelNode> process_node(aiNode* node, const aiScene* scene);
     MeshAssetRef process_mesh(aiMesh* mesh, const aiScene* scene, int mesh_index);
 

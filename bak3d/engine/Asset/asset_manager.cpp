@@ -537,7 +537,7 @@ void AssetManager::initialize_shaders()
 
 void AssetManager::initialize_textures()
 {
-    for (const FileType type : { FileType::png, FileType::jpg })
+    for (const FileType type : { FileType::png, FileType::jpg, FileType::tga })
     {
         for (const auto& [file_name, file_path] : FileLoader::get_files_by_type_with_path(string(BAK3D_ASSETS_DIR), type))
         {

@@ -6,6 +6,7 @@ struct Material
     bool use_specular_texture;
     bool use_normal_texture;
     bool use_gamma_correction;
+    bool use_alpha_test;
     float gamma;
     vec4 surface_parameters; // x=ambient, y=diffuse, z=specular, w=shininess
 
@@ -49,6 +50,13 @@ vec3 get_world_normal()
 
 void main()
 {
+    // Cutout (leaves, chain): the mask lives in the diffuse alpha. Discard before any GBuffer/depth write.
+    if (material.use_alpha_test && material.use_diffuse_texture
+        && texture(material.diffuse_texture, fs_in.TexCoord).a < 0.5)
+    {
+        discard;
+    }
+
     g_position = vec4(fs_in.FragPos, 1.0);
     g_normal = vec4(get_world_normal(), 1.0); // .a = 1.0 marks this pixel as GBuffer-written
 

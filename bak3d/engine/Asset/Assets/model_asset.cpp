@@ -24,12 +24,17 @@ THE SOFTWARE.
 
 #include "model_asset.h"
 
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
 #include <set>
+#include <json.hpp>
 
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 
+#include "material_asset.h"
 #include "mesh_asset.h"
 #include "Asset/asset_manager.h"
 #include "Asset/file_loader.h"
@@ -40,8 +45,30 @@ using namespace std;
 namespace
 {
 	set<Vertex> m_unique_vertices;
-	std::set<Edge> m_unique_edges;
-	std::set<Face> m_unique_faces;
+	set<Edge> m_unique_edges;
+	set<Face> m_unique_faces;
+
+	// Same key for generating a material and for looking it up per mesh.
+	string material_key(const string& model, const aiMaterial* material)
+	{
+		string name = material->GetName().C_Str();
+		ranges::replace_if(name, [](const unsigned char ch) { return !isalnum(ch) && ch != '_' && ch != '-'; }, '_');
+		return model + "_" + name;
+	}
+
+	// .mtl paths are relative. Texture asset are keyed by bare file name.
+	string texture_key(const aiMaterial* material, const aiTextureType type)
+	{
+		aiString path;
+		if (material->GetTexture(type, 0, &path) != AI_SUCCESS)
+		{
+			return {};
+		}
+
+		string file = path.C_Str();
+		ranges::replace(file, '\\', '/');
+		return filesystem::path(file).filename().generic_string();
+	}
 }
 
 ModelAsset::ModelAsset(const std::string& path, const std::string& file_name)
@@ -54,6 +81,98 @@ ModelAsset::ModelAsset(const std::string& path, const std::string& file_name)
     m_num_faces = static_cast<uint32_t>(m_unique_faces.size());
     m_unique_vertices.clear(); m_unique_edges.clear(); m_unique_faces.clear();
     m_default_material_name = m_object_name + "_material";    // was make_material_slot() + set_current_material()
+}
+
+void ModelAsset::load_import_settings(const std::string& path)
+{
+	ifstream file(filesystem::path(path).replace_extension(".import.json"));
+	if (!file)
+	{
+		return;
+	}
+
+	const auto settings = nlohmann::json::parse(file, nullptr, false);
+	if (settings.is_discarded())
+	{
+		B3D_LOG_WARNING("Invalid import settings for %s", path.c_str());
+		return;
+	}
+
+	m_import_scale = settings.value("scale", 1.0f);
+	m_restore_uv_v = settings.value("restore_uv_v", false);
+	m_skip_normals = settings.value("skip_normals", set<string>{});
+}
+
+void ModelAsset::import_materials(const aiScene* scene) const
+{
+	if (AssetManager::Materials.contains(m_object_name + "_material"))
+	{
+		return;
+	}
+
+	const filesystem::path directory = filesystem::path(BAK3D_ASSETS_DIR) / "materials";
+	ifstream template_file(directory / "default_material.json");
+	if (!template_file)
+	{
+		return;
+	}
+
+	const auto base = nlohmann::ordered_json::parse(template_file);
+
+	for (unsigned int i = 0; i < scene->mNumMaterials; ++i)
+	{
+		const aiMaterial* source = scene->mMaterials[i];
+		const string key = material_key(m_object_name, source);
+		if (AssetManager::Materials.contains(key))
+		{
+			continue; // never overwrite the user's edits
+		}
+
+		auto json = base;
+		json["is_default"] = false;
+		auto& uniforms = json["uniforms"];
+
+		const auto assign = [&](const string& slot, const string& texture)
+		{
+			if (!AssetManager::Textures.contains(texture)) return false;
+			uniforms["material.use_" + slot + "_texture"]["value"] = true;
+			uniforms["material." + slot + "_texture"] = { {"type", "sampler2D"}, {"classification", "texture"}, {"is_hidden", false}, {"value", texture} };
+			return true;
+		};
+
+		assign("diffuse", texture_key(source, aiTextureType_DIFFUSE));
+		assign("specular", texture_key(source, aiTextureType_SPECULAR));
+
+		// Exporters disagree on the normal map keyword: norm / map_Bump / map_Disp.
+		for (const aiTextureType type : { aiTextureType_NORMALS, aiTextureType_HEIGHT, aiTextureType_DISPLACEMENT })
+		{
+			const string texture = texture_key(source, type);
+			if (!m_skip_normals.contains(texture) && assign("normal", texture))
+			{
+				break;
+			}
+		}
+
+		// map_d marks a cutout; the mask itself is read from the diffuse alpha.
+		uniforms["material.use_alpha_test"]["value"] = !texture_key(source, aiTextureType_OPACITY).empty();
+
+		aiColor3D kd(0.5f, 0.5f, 0.5f);
+		source->Get(AI_MATKEY_COLOR_DIFFUSE, kd);
+		uniforms["material.surface_parameters"]["value"] = { kd.r, kd.r, 0.1f, 16.0f };
+
+		const filesystem::path file_path = directory / (key + ".json");
+		{
+			ofstream out(file_path);
+			if (!out)
+			{
+				B3D_LOG_WARNING("Could not write material %s", key.c_str());
+				continue;
+			}
+			out << json.dump(4);
+		}
+
+		AssetManager::add_material(key, new MaterialAsset(file_path.generic_string(), key + ".json"));
+	}
 }
 
 ModelAsset::~ModelAsset()
@@ -79,6 +198,9 @@ void ModelAsset::load_model(std::string const& path)
 	}
 
 	B3D_LOG_INFO("Loading model with name %s", m_file_name.c_str());
+
+	load_import_settings(path);
+	import_materials(scene);
 
 	m_root_node = process_node(scene->mRootNode, scene);
 }
@@ -128,7 +250,7 @@ MeshAssetRef ModelAsset::process_mesh(aiMesh* mesh, const aiScene* scene, const 
 		vector.x = mesh->mVertices[i].x;
 		vector.y = mesh->mVertices[i].y;
 		vector.z = mesh->mVertices[i].z;
-		vertex.position = vector;
+		vertex.position = vector * m_import_scale;
 
 		// normals
 		if (mesh->HasNormals())
@@ -148,6 +270,8 @@ MeshAssetRef ModelAsset::process_mesh(aiMesh* mesh, const aiScene* scene, const 
 			
 			vec.x = mesh->mTextureCoords[0][i].x;
 			vec.y = mesh->mTextureCoords[0][i].y;
+			// Undoes aiProcess_FlipUVs for standard assets; tangents are deliberately left as computed.
+			if (m_restore_uv_v) vec.y = 1.0f - vec.y;
 			vertex.tex_coords = vec;
 
 			// tangent
@@ -218,6 +342,8 @@ MeshAssetRef ModelAsset::process_mesh(aiMesh* mesh, const aiScene* scene, const 
 
 	// Return a mesh object created from the extracted mesh data
 	const std::string key = m_object_name + "_mesh_" + std::to_string(mesh_index);
-	AssetManager::add_mesh(key, new MeshAsset(key, mesh->mName.C_Str(), std::move(vertices), std::move(indices)));
+	auto* mesh_asset = new MeshAsset(key, mesh->mName.C_Str(), std::move(vertices), std::move(indices));
+	mesh_asset->set_material_name(material_key(m_object_name, scene->mMaterials[mesh->mMaterialIndex]));
+	AssetManager::add_mesh(key, mesh_asset);
 	return AssetManager::get_mesh(key);
 }

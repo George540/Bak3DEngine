@@ -33,6 +33,7 @@ enum class FileType
 {
 	png,
 	jpg,
+	tga,
 	vs,
 	vert,
 	fs,
